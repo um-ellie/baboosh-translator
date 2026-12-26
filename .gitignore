@@ -48,6 +48,8 @@ dist/
 out/
 build/
 coverage/
+temp/
+prototype/
 *.zip
 *.crx
 *.xpi
