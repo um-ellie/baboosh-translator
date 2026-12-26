@@ -1,37 +1,46 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const i18n = globalThis.BabooshI18n;
+  const settings = globalThis.BabooshSettings;
+  const store = settings.createSettingsStore();
+
   const audioRadios = document.getElementsByName('audioPref');
   const accentRadios = document.getElementsByName('accentPref');
   const langSelect = document.getElementById('targetLangSelect');
   const statusEl = document.getElementById('status');
 
-  // Load existing preferences
-  chrome.storage.sync.get({ audioPref: 'auto', accentPref: 'en-us', targetLang: 'fa' }, (items) => {
+  settings.populateLanguageSelect(langSelect, (key, fallback) => i18n.getMessage(key, fallback));
+  i18n.applyToDocument(document);
+
+  store.load().then(items => {
     for (const radio of audioRadios) {
-      if (radio.value === items.audioPref) radio.checked = true;
+      radio.checked = radio.value === items.audioPref;
     }
     for (const radio of accentRadios) {
-      if (radio.value === items.accentPref) radio.checked = true;
+      radio.checked = radio.value === items.accentPref;
     }
     langSelect.value = items.targetLang;
   });
 
+  const getSelectedValue = (radios, fallback) => {
+    for (const radio of radios) {
+      if (radio.checked) return radio.value;
+    }
+    return fallback;
+  };
+
+  let statusTimer = null;
   const saveOptions = () => {
-    let audioVal = 'auto';
-    for (const radio of audioRadios) {
-      if (radio.checked) audioVal = radio.value;
-    }
-    
-    let accentVal = 'en-us';
-    for (const radio of accentRadios) {
-      if (radio.checked) accentVal = radio.value;
-    }
+    const partial = {
+      audioPref: getSelectedValue(audioRadios, settings.DEFAULT_SETTINGS.audioPref),
+      accentPref: getSelectedValue(accentRadios, settings.DEFAULT_SETTINGS.accentPref),
+      targetLang: langSelect.value
+    };
 
-    const langVal = langSelect.value;
-
-    chrome.storage.sync.set({ audioPref: audioVal, accentPref: accentVal, targetLang: langVal }, () => {
-      statusEl.textContent = chrome.i18n.getMessage("optionsTitle") ? 'Saved!' : 'Saved!'; // TODO i18n save msg if needed, but keeping it simple
+    store.save(partial).then(() => {
+      statusEl.textContent = i18n.getMessage('savedMessage', 'Saved!');
       statusEl.classList.add('show');
-      setTimeout(() => statusEl.classList.remove('show'), 2000);
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => statusEl.classList.remove('show'), 2000);
     });
   };
 

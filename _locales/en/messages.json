@@ -70,5 +70,23 @@
   },
   "langIt": {
     "message": "Italian (Italiano)"
+  },
+  "savedMessage": {
+    "message": "Saved!"
+  },
+  "errorNoText": {
+    "message": "No text selected."
+  },
+  "errorTextTooLong": {
+    "message": "Please select 5,000 characters or fewer."
+  },
+  "errorTranslationFailed": {
+    "message": "Translation error."
+  },
+  "errorTooManyChunks": {
+    "message": "Please select a shorter passage for pronunciation."
+  },
+  "errorTtsUnavailable": {
+    "message": "Pronunciation is temporarily unavailable."
   }
 }

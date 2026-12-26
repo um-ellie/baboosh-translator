@@ -3,7 +3,7 @@
   "version": "3.0.0",
   "private": true,
   "type": "commonjs",
-  "description": "English-to-Persian translation and US-English pronunciation browser extension.",
+  "description": "Pronounce and translate selected text using Google Translate and TTS.",
   "scripts": {
     "build": "node scripts/build.js",
     "build:chrome": "node scripts/build.js chrome",

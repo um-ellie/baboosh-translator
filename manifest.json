@@ -15,6 +15,10 @@
   "background": {
     "service_worker": "src/background/background.js",
     "scripts": [
+      "src/utils/i18n.js",
+      "src/utils/settings.js",
+      "src/utils/messaging.js",
+      "src/background/translator.js",
       "src/background/background.js"
     ]
   },
@@ -46,6 +50,11 @@
         "https://*/*"
       ],
       "js": [
+        "src/utils/i18n.js",
+        "src/utils/settings.js",
+        "src/utils/messaging.js",
+        "src/content/geometry.js",
+        "src/content/audioPlayer.js",
         "src/content/content.js"
       ],
       "all_frames": true

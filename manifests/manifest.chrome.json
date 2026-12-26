@@ -32,6 +32,11 @@
         "https://*/*"
       ],
       "js": [
+        "src/utils/i18n.js",
+        "src/utils/settings.js",
+        "src/utils/messaging.js",
+        "src/content/geometry.js",
+        "src/content/audioPlayer.js",
         "src/content/content.js"
       ],
       "all_frames": true

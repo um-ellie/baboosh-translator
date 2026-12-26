@@ -70,5 +70,23 @@
   },
   "langIt": {
     "message": "ایتالیایی (Italian)"
+  },
+  "savedMessage": {
+    "message": "ذخیره شد!"
+  },
+  "errorNoText": {
+    "message": "متنی انتخاب نشده است."
+  },
+  "errorTextTooLong": {
+    "message": "لطفاً حداکثر ۵۰۰۰ کاراکتر انتخاب کنید."
+  },
+  "errorTranslationFailed": {
+    "message": "خطا در ترجمه."
+  },
+  "errorTooManyChunks": {
+    "message": "لطفاً متن کوتاه‌تری برای تلفظ انتخاب کنید."
+  },
+  "errorTtsUnavailable": {
+    "message": "تلفظ صوتی موقتاً در دسترس نیست."
   }
 }
