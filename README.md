@@ -1,4 +1,4 @@
-# Baboosh Translate 3.0 | ببوش ترنسلیت ۳.۰
+# Baboosh Translate 3.1 | ببوش ترنسلیت ۳.۱
 
 <div align="center">
 
@@ -19,19 +19,28 @@
 
 # ببوش ترنسلیت (فارسی)
 
-افزونه **ببوش ترنسلیت (Baboosh Translate)** یک ابزار کاربردی، تمیز و کاملاً حرفه‌ای برای مرورگرهای **گوگل کروم (Google Chrome)** و **موزیلا فایرفاکس (Mozilla Firefox)** است که با آپدیت بزرگ **نسخه ۳.۰** تبدیل به یک "مترجم جهانی" شده است.
+افزونه **ببوش ترنسلیت (Baboosh Translate)** یک ابزار کاربردی، تمیز و کاملاً حرفه‌ای برای مرورگرهای **گوگل کروم (Google Chrome)** و **موزیلا فایرفاکس (Mozilla Firefox)** است که با **نسخه ۳.۱** علاوه بر ترجمه چندزبانه، رابط کاربری کاملاً بازطراحی‌شده و معماری تمیزتر ارائه می‌دهد.
 
 ---
 
-## مهم‌ترین ویژگی‌های جدید (نسخه ۳.۰)
+## مهم‌ترین ویژگی‌های نسخه ۳.۱
 
-- **ترجمه چندزبانه (Multi-Language):** دیگر محدود به فارسی نیستید! می‌توانید متن‌ها را به زبان‌های فرانسوی، آلمانی، اسپانیایی، ایتالیایی و چینی ترجمه کنید.
+- **بازطراحی کامل رابط کاربری:** طراحی یکپارچه با design tokenها، فونت‌های داخلی (Inter و Vazirmatn) و آیکون‌های وکتور SVG (شامل پرچم‌های لهجه US/UK).
+- **کارت ترجمه هوشمند داخل صفحه:** اندازهٔ تطبیقی برای کلمه، جمله و متن بلند، امکان جابه‌جایی (کشیدن یا کلیدهای جهت‌دار)، پین‌کردن کارت، باز و بسته کردن متن اصلی، و تغییر سریع زبان مقصد از داخل کارت.
+- **پاپ‌آپ بازطراحی‌شده:** فضای ترجمهٔ گفت‌وگویی با شمارنده کاراکتر، دکمهٔ جابه‌جایی زبان‌ها (Swap)، کپی با fallback مطمئن، و دکمهٔ صوتی با قابلیت توقف با کلیک مجدد.
+- **کنترل نمایش آیکون انتخاب متن:** امکان خاموش‌کردن آیکون شناور داخل صفحات وب از تنظیمات یا پاپ‌آپ، بدون تاثیر روی ترجمه داخل پاپ‌آپ.
+- **صفحه تنظیمات جدید (Bento Grid):** انتخاب زبان مقصد با چیپ‌های تعاملی، حالت پخش صدا و لهجه در یک نمای ساده و هماهنگ با Dark Mode.
+
+---
+
+## ویژگی‌های اصلی
+
+- **ترجمه چندزبانه (Multi-Language):** ترجمه متن‌ها به فارسی، فرانسوی، آلمانی، اسپانیایی، ایتالیایی و چینی.
 - **تغییر لهجه صوتی (US / UK):** با یک کلیک بین لهجه استاندارد آمریکایی 🇺🇸 و لهجه بریتانیایی 🇬🇧 جابه‌جا شوید.
 - **ترجمه معکوس هوشمند (Reverse Translation):** اگر زبان مقصد را روی فارسی تنظیم کرده باشید اما متنی فارسی را در سایت انتخاب کنید، افزونه هوشمندانه آن را تشخیص داده و به صورت خودکار به "انگلیسی" ترجمه می‌کند!
-- **پخش صدای مجزا:** در باکس ترجمه، دو دکمه 🔊 مجزا برای متن اصلی و متن ترجمه شده وجود دارد. متن اصلی با لهجه انتخابی شما خوانده می‌شود و متن ترجمه‌شده مستقیماً با **زبان مقصد** (مثلاً با لحن ایتالیایی یا فرانسوی) تلفظ می‌گردد.
-- **معماری Shadow DOM:** رابط کاربری افزونه حالا در یک محیط کاملاً ایزوله (Shadow DOM) اجرا می‌شود، به این معنی که دیگر استایل‌های سایت‌های مختلف، باعث به‌هم‌ریختگی ظاهر افزونه نخواهند شد.
-- **پشتیبانی کامل از Dark Mode:** تمام بخش‌های برنامه (باکس ترجمه، منوی تنظیمات، و پاپ‌آپ) با سیستم حالت تاریک (Dark Mode) شما هماهنگ هستند.
-- **بین‌المللی‌سازی (i18n):** تمامی متون منوها و گزینه‌های افزونه به صورت خودکار با زبان مرورگر شما (فارسی یا انگلیسی) تطبیق داده می‌شوند.
+- **پخش صدای مجزا:** دو دکمه مجزا برای متن اصلی و متن ترجمه‌شده با امکان توقف و پخش دوباره. متن اصلی با لهجه انتخابی شما و متن ترجمه‌شده با زبان مقصد تلفظ می‌شود.
+- **معماری Shadow DOM:** رابط کاربری افزونه در یک محیط کاملاً ایزوله (Shadow DOM) اجرا می‌شود تا استایل‌های سایت‌های مختلف ظاهر آن را به هم نریزند.
+- **پشتیبانی کامل از Dark Mode و i18n:** تمام بخش‌های برنامه با حالت تاریک و زبان مرورگر شما (فارسی یا انگلیسی) هماهنگ هستند.
 
 ---
 
@@ -76,19 +85,28 @@
 
 # Baboosh Translate (English)
 
-**Baboosh Translate 3.0** is a modern, clean, and adorable extension for **Google Chrome** and **Mozilla Firefox** that turns into a smart, global translation powerhouse.
+**Baboosh Translate 3.1** is a modern, clean, and adorable extension for **Google Chrome** and **Mozilla Firefox** featuring a unified redesigned UI, smart global translation, and a deepened, well-tested architecture.
 
 ---
 
-## What's New in Version 3.0?
+## What's New in Version 3.1?
 
-- **Global Multi-Language Translation:** Translate selected text into Persian, Spanish, French, German, Italian, or Chinese using the beautiful new Dropdown menus.
+- **Unified UI Redesign:** Shared design tokens, bundled variable fonts (Inter & Vazirmatn), and crisp inline SVG icons and US/UK accent flags.
+- **Adaptive In-Page Card:** Automatically adjusts for words, sentences, and long text; supports drag and arrow-key repositioning, pin/unpin, expandable original text, and an inline target-language switcher.
+- **Redesigned Popup:** Chat-style translation view with character counter, language swap button, reliable clipboard copy fallback, and toggle-to-stop audio playback.
+- **Selection Icon Toggle:** Disable the floating page icon from the popup or options page without affecting popup translation.
+- **Bento-Grid Options Page:** Interactive language chips and clean audio/accent preference cards that adapt to Dark/Light mode.
+
+---
+
+## Core Features
+
+- **Global Multi-Language Translation:** Translate selected text into Persian, Spanish, French, German, Italian, or Chinese.
 - **British & American Accents:** Easily toggle between 🇺🇸 American (US) and 🇬🇧 British (UK) pronunciation styles via the Popup or Options page.
-- **Smart Reverse Translation:** If your target language is Persian, but you highlight Persian text, Baboosh is smart enough to auto-detect the language and translate it *back* to English for you.
-- **Dedicated Dual Audio Playback:** The translation box now features two 🔊 speaker icons—one to pronounce the original text in your preferred English accent, and one to pronounce the translated text in its native tongue (e.g. authentic French or Italian pronunciation).
-- **Shadow DOM Isolation:** The entire popup UI is now wrapped inside a custom Shadow DOM. This guarantees that the extension will never inherit messy CSS from host websites, keeping the UI pristine everywhere.
-- **Native Dark Mode Support:** The popup, options page, and translation box all perfectly adapt to your operating system's Dark/Light mode preferences.
-- **Full i18n Localization:** The extension’s menus, settings, and buttons automatically adapt to your browser's language (English or Persian).
+- **Smart Reverse Translation:** If your target language is Persian, but you highlight Persian text, Baboosh auto-detects it and translates *back* to English.
+- **Dedicated Dual Audio Playback:** Separate audio buttons for original and translated text with toggle-to-stop control and native target-language pronunciation.
+- **Shadow DOM Isolation:** The in-page card is wrapped inside a Shadow DOM so host website styles cannot break the UI.
+- **Native Dark Mode & Full i18n:** All surfaces adapt to your OS theme and browser language (English or Persian).
 
 ---
 
