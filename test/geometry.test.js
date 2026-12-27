@@ -1,6 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { positionOverlay } = require('../src/content/geometry.js');
+const {
+  positionOverlay,
+  classifyTextLength,
+  clampDraggedPosition,
+  positionCardAvoidingSelection
+} = require('../src/content/geometry.js');
 
 test('positionOverlay places icon below-right of selection and accounts for scroll', () => {
   const pos = positionOverlay(
@@ -30,4 +35,75 @@ test('positionOverlay clamps negative left and top inside viewport margins', () 
     'box'
   );
   assert.deepEqual(pos, { left: 16, top: 58 });
+});
+
+test('classifyTextLength separates word, sentence, and long text', () => {
+  assert.equal(classifyTextLength('Hello', 'سلام'), 'word');
+  assert.equal(classifyTextLength('Good morning', 'صبح بخیر'), 'word');
+  assert.equal(
+    classifyTextLength('The quick brown fox jumps over the lazy dog.', 'روباه قهوه‌ای سریع.'),
+    'sentence'
+  );
+  assert.equal(classifyTextLength('a'.repeat(161), 'short'), 'long');
+  assert.equal(classifyTextLength('short', 'b'.repeat(221)), 'long');
+  assert.equal(classifyTextLength('Line one\n\nLine two', 'خط یک\n\nخط دو'), 'long');
+});
+
+test('clampDraggedPosition keeps card inside viewport margins', () => {
+  const vp = { width: 800, height: 600 };
+  assert.deepEqual(clampDraggedPosition(-20, -10, { width: 300, height: 200 }, vp, 12), {
+    left: 12,
+    top: 12
+  });
+  assert.deepEqual(clampDraggedPosition(700, 500, { width: 300, height: 200 }, vp, 12), {
+    left: 488,
+    top: 388
+  });
+  assert.deepEqual(clampDraggedPosition(200, 150, { width: 300, height: 200 }, vp, 12), {
+    left: 200,
+    top: 150
+  });
+});
+
+test('positionCardAvoidingSelection places below, flips above, or shrinks without covering selection', () => {
+  const vp = { width: 800, height: 600 };
+
+  // Plenty of space below
+  const below = positionCardAvoidingSelection(
+    { left: 100, right: 200, top: 80, bottom: 104 },
+    { width: 320, height: 150 },
+    vp
+  );
+  assert.equal(below.placement, 'below');
+  assert.ok(below.top >= 104 + 10);
+  assert.ok(below.top + 150 <= 600 - 12);
+
+  // Near bottom -> flips above without covering selection
+  const above = positionCardAvoidingSelection(
+    { left: 100, right: 200, top: 480, bottom: 510 },
+    { width: 320, height: 150 },
+    vp
+  );
+  assert.equal(above.placement, 'above');
+  assert.ok(above.top + 150 <= 480 - 10);
+
+  // Middle selection + very tall card (e.g. expanded list) -> places to side instead of covering
+  const side = positionCardAvoidingSelection(
+    { left: 120, right: 320, top: 220, bottom: 380 },
+    { width: 360, height: 420 },
+    vp
+  );
+  assert.equal(side.placement, 'right');
+  assert.ok(side.left >= 320 + 10);
+  assert.ok(side.left + 360 <= 800 - 12);
+
+  // Full-width middle selection + tall card -> clamps maxHeight to largest vertical gap
+  const tight = positionCardAvoidingSelection(
+    { left: 20, right: 780, top: 280, bottom: 360 },
+    { width: 400, height: 420 },
+    vp
+  );
+  assert.equal(tight.placement, 'above');
+  assert.ok(tight.top >= 12);
+  assert.ok(tight.maxHeight <= 280 - 10 - 12);
 });

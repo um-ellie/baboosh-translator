@@ -45,7 +45,7 @@
     "message": "بریتانیایی (UK)"
   },
   "langFa": {
-    "message": "فارسی (Persian)"
+    "message": "فارسی · Persian"
   },
   "langEs": {
     "message": "اسپانیایی (Spanish)"
@@ -88,5 +88,152 @@
   },
   "errorTtsUnavailable": {
     "message": "تلفظ صوتی موقتاً در دسترس نیست."
+  },
+  "autoDetect": {
+    "message": "تشخیص خودکار"
+  },
+  "reverseTag": {
+    "message": "ترجمه معکوس"
+  },
+  "inputPlaceholder": {
+    "message": "متن را برای ترجمه تایپ یا جای‌گذاری کنید…"
+  },
+  "copy": {
+    "message": "کپی"
+  },
+  "copied": {
+    "message": "کپی شد!"
+  },
+  "swap": {
+    "message": "جابه‌جایی زبان‌ها"
+  },
+  "retry": {
+    "message": "تلاش مجدد"
+  },
+  "translateAction": {
+    "message": "ترجمه"
+  },
+  "showOriginal": {
+    "message": "نمایش متن اصلی"
+  },
+  "hideOriginal": {
+    "message": "پنهان کردن متن اصلی"
+  },
+  "emptyTitle": {
+    "message": "آماده برای ترجمه"
+  },
+  "emptySub": {
+    "message": "پایین بنویسید یا متنی را در صفحه انتخاب کنید تا ترجمه شود."
+  },
+  "loadingLabel": {
+    "message": "ببوش در حال ترجمه است…"
+  },
+  "optionsSub": {
+    "message": "تغییرات به‌صورت خودکار در کروم و فایرفاکس ذخیره می‌شوند."
+  },
+  "autoChip": {
+    "message": "خودکار"
+  },
+  "manualChip": {
+    "message": "دستی"
+  },
+  "accentShortUS": {
+    "message": "US"
+  },
+  "accentShortUK": {
+    "message": "UK"
+  },
+  "closeLabel": {
+    "message": "بستن"
+  },
+  "greeting": {
+    "message": "نسترن عزیزم،"
+  },
+  "loveLetter": {
+    "message": "خیلی دوستت دارم. تو بامزه‌ترین آدم دنیا برای من هستی."
+  },
+  "memorial": {
+    "message": "نام این برنامه از گربه‌ای به نام ببوش گرفته شده است. ببوش همیشه با عشق در یاد خواهد ماند."
+  },
+  "signatureLead": {
+    "message": "با تمام عشق،"
+  },
+  "emailLabel": {
+    "message": "ایمیل پشتیبانی"
+  },
+  "githubLabel": {
+    "message": "مخزن گیت‌هاب"
+  },
+  "aboutFooter": {
+    "message": "ساخته‌شده با عشق به یاد ببوش"
+  },
+  "langEn": {
+    "message": "انگلیسی (English)"
+  },
+  "showSelectionIcon": {
+    "message": "نمایش آیکون هنگام انتخاب متن"
+  },
+  "showSelectionIconDesc": {
+    "message": "نمایش آیکون شناور گربه کنار متن انتخاب‌شده در صفحات وب. خاموش کردن آن تاثیری روی ترجمه در پنجرهٔ نوار ابزار ندارد."
+  },
+  "listenOriginal": {
+    "message": "شنیدن متن اصلی"
+  },
+  "listenTranslation": {
+    "message": "شنیدن ترجمه"
+  },
+  "stopAudio": {
+    "message": "توقف پخش صدا"
+  },
+  "copyTranslation": {
+    "message": "کپی ترجمه"
+  },
+  "copyFailed": {
+    "message": "کپی نشد"
+  },
+  "expandOriginal": {
+    "message": "نمایش کامل متن اصلی"
+  },
+  "collapseOriginal": {
+    "message": "جمع کردن متن اصلی"
+  },
+  "pinCard": {
+    "message": "سنجاق کردن کارت"
+  },
+  "unpinCard": {
+    "message": "باز کردن سنجاق کارت"
+  },
+  "dragHandle": {
+    "message": "جابه‌جایی کارت. از کلیدهای جهت‌دار استفاده کنید."
+  },
+  "changeTargetLang": {
+    "message": "تغییر زبان مقصد"
+  },
+  "targetLangMenu": {
+    "message": "زبان مقصد"
+  },
+  "cardMoved": {
+    "message": "کارت جابه‌جا شد"
+  },
+  "langNameEn": {
+    "message": "انگلیسی"
+  },
+  "langNameFa": {
+    "message": "فارسی"
+  },
+  "langNameIt": {
+    "message": "ایتالیایی"
+  },
+  "langNameEs": {
+    "message": "اسپانیایی"
+  },
+  "langNameFr": {
+    "message": "فرانسوی"
+  },
+  "langNameDe": {
+    "message": "آلمانی"
+  },
+  "langNameZh": {
+    "message": "چینی"
   }
 }

@@ -1,83 +1,105 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title data-i18n="optionsTitle">Baboosh Translate Options</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title data-i18n="optionsTitle">Baboosh Extension Settings</title>
+  <link rel="stylesheet" href="../styles/fonts.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-
-  <div class="container">
-    <div class="card">
-      <div class="header">
-        <img src="../assets/icon48.png" alt="Baboosh Icon">
-        <h2 data-i18n="optionsTitle">Baboosh Extension Settings</h2>
-      </div>
-
-      <p class="section-title" data-i18n="audioBehavior">Audio Behavior</p>
-      
-      <div class="option-group">
-        <label class="option-label">
-          <input type="radio" name="audioPref" value="auto" checked>
-          <span class="option-icon">🔊</span>
-          <div class="option-text">
-            <span class="option-title" data-i18n="instantAudio">Instant Pronunciation</span>
-            <span class="option-desc" data-i18n="instantAudioDesc">Play pronunciation audio automatically as soon as the translation popup panel displays.</span>
-          </div>
-        </label>
-
-        <label class="option-label">
-          <input type="radio" name="audioPref" value="manual">
-          <span class="option-icon">🖱️</span>
-          <div class="option-text">
-            <span class="option-title" data-i18n="onDemand">On-Demand Only</span>
-            <span class="option-desc" data-i18n="onDemandDesc">Keep it quiet. The pronunciation audio will only trigger when you click the "Listen" button inside the panel.</span>
-          </div>
-        </label>
-      </div>
-      
-      <br>
-      <p class="section-title" data-i18n="targetLanguage">Target Language</p>
-      
-      <div class="option-group">
-        <div class="select-wrapper">
-          <select id="targetLangSelect" class="custom-select"></select>
+  <main class="settings-container">
+    <header class="settings-hero">
+      <div class="hero-brand">
+        <img src="../assets/icon128.png" alt="Baboosh">
+        <div>
+          <h1 data-i18n="optionsTitle">Baboosh Extension Settings</h1>
+          <p data-i18n="optionsSub">Changes sync across Chrome and Firefox automatically.</p>
         </div>
       </div>
-
-      <br>
-      <p class="section-title" data-i18n="accent">Pronunciation Accent</p>
-      
-      <div class="option-group">
-        <label class="option-label">
-          <input type="radio" name="accentPref" value="en-us" checked>
-          <span class="option-icon">🇺🇸</span>
-          <div class="option-text">
-            <span class="option-title" data-i18n="accentUS">American (US)</span>
-          </div>
-        </label>
-
-        <label class="option-label">
-          <input type="radio" name="accentPref" value="en-gb">
-          <span class="option-icon">🇬🇧</span>
-          <div class="option-text">
-            <span class="option-title" data-i18n="accentUK">British (UK)</span>
-          </div>
-        </label>
+      <div id="status" class="saved-pill" role="status" aria-live="polite">
+        <span data-bt-icon="check"></span>
+        <span id="statusText" data-i18n="savedMessage">Saved!</span>
       </div>
+    </header>
 
-      <div id="status" class="status"></div>
-    </div>
+    <section class="bento-grid" aria-label="Extension preferences">
+      <article class="bento-tile span-2">
+        <h2>
+          <span class="tile-icon" data-bt-icon="globe"></span>
+          <span data-i18n="targetLanguage">Target Language</span>
+        </h2>
+        <div id="targetLangChips" class="lang-chips" role="radiogroup" data-i18n-aria-label="targetLanguage" aria-label="Target Language"></div>
+        <p class="tile-hint" data-i18n="targetLanguageDesc">Select the language you want to translate the text into.</p>
+      </article>
 
-    <div class="footer-links">
-      <a href="../about/about.html" class="about-link" id="aboutLink">
-        ℹ️ <span data-i18n="aboutExtension">About Baboosh Translate</span>
+      <article class="bento-tile">
+        <h2>
+          <span class="tile-icon" data-bt-icon="volume"></span>
+          <span data-i18n="audioBehavior">Audio Behavior</span>
+        </h2>
+        <div class="choice-grid" role="radiogroup" data-i18n-aria-label="audioBehavior" aria-label="Audio Behavior">
+          <button type="button" class="choice-tile" data-audio-pref="auto" role="radio" aria-checked="false">
+            <strong data-i18n="instantAudio">Instant Pronunciation</strong>
+            <span data-i18n="instantAudioDesc">Play pronunciation audio automatically as soon as the translation popup panel displays.</span>
+          </button>
+          <button type="button" class="choice-tile" data-audio-pref="manual" role="radio" aria-checked="false">
+            <strong data-i18n="onDemand">On-Demand Only</strong>
+            <span data-i18n="onDemandDesc">Keep it quiet. The pronunciation audio will only trigger when you click the 'Listen' button inside the panel.</span>
+          </button>
+        </div>
+      </article>
+
+      <article class="bento-tile">
+        <h2>
+          <span class="tile-icon" data-bt-icon="mic"></span>
+          <span data-i18n="accent">Pronunciation Accent</span>
+        </h2>
+        <div class="choice-grid" role="radiogroup" data-i18n-aria-label="accent" aria-label="Pronunciation Accent">
+          <button type="button" class="choice-tile" data-accent-pref="en-us" role="radio" aria-checked="false">
+            <strong class="accent-heading">
+              <span data-bt-flag="en-us"></span>
+              <span data-i18n="accentShortUS">US</span>
+            </strong>
+            <span data-i18n="accentUS">American (US)</span>
+          </button>
+          <button type="button" class="choice-tile" data-accent-pref="en-gb" role="radio" aria-checked="false">
+            <strong class="accent-heading">
+              <span data-bt-flag="en-gb"></span>
+              <span data-i18n="accentShortUK">UK</span>
+            </strong>
+            <span data-i18n="accentUK">British (UK)</span>
+          </button>
+        </div>
+      </article>
+      <article class="bento-tile span-2">
+        <label class="toggle-tile-row" for="showSelectionIconToggle">
+          <div class="toggle-tile-copy">
+            <h2 data-i18n="showSelectionIcon">Show icon when I select text</h2>
+            <p class="tile-hint" data-i18n="showSelectionIconDesc">Display the floating cat icon beside selected text on web pages. Turning this off does not affect translating in the popup.</p>
+          </div>
+          <span class="bt-switch">
+            <input type="checkbox" id="showSelectionIconToggle" checked>
+            <span class="bt-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+      </article>
+    </section>
+
+    <footer class="settings-footer">
+      <a href="../about/about.html" class="bt-pill-btn about-pill" id="aboutLink">
+        <span data-bt-icon="info"></span>
+        <span data-i18n="aboutExtension">About Baboosh</span>
       </a>
-    </div>
-  </div>
+      <span class="version-chip" data-app-version></span>
+    </footer>
+  </main>
 
   <script src="../utils/i18n.js"></script>
   <script src="../utils/settings.js"></script>
+  <script src="../utils/icons.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

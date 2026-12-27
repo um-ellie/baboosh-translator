@@ -36,6 +36,8 @@
         "src/utils/i18n.js",
         "src/utils/settings.js",
         "src/utils/messaging.js",
+        "src/utils/icons.js",
+        "src/utils/fonts.js",
         "src/content/geometry.js",
         "src/content/audioPlayer.js",
         "src/content/content.js"
@@ -58,6 +60,8 @@
     {
       "resources": [
         "src/assets/*.png",
+        "src/assets/fonts/*.woff2",
+        "src/styles/*.css",
         "src/content/style.css"
       ],
       "matches": [

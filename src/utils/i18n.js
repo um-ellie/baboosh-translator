@@ -72,6 +72,24 @@
       }
     }
 
+    const placeholderElements = doc.querySelectorAll('[data-i18n-placeholder]');
+    for (const element of placeholderElements) {
+      const messageId = element.getAttribute('data-i18n-placeholder');
+      const message = getMessage(messageId, '', i18nAdapter);
+      if (message) {
+        element.setAttribute('placeholder', message);
+      }
+    }
+
+    const ariaElements = doc.querySelectorAll('[data-i18n-aria-label]');
+    for (const element of ariaElements) {
+      const messageId = element.getAttribute('data-i18n-aria-label');
+      const message = getMessage(messageId, '', i18nAdapter);
+      if (message) {
+        element.setAttribute('aria-label', message);
+      }
+    }
+
     if (version) {
       const versionElements = doc.querySelectorAll('[data-app-version]');
       for (const element of versionElements) {

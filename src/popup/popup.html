@@ -1,48 +1,134 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title data-i18n="extName">Baboosh Translate</title>
+  <link rel="stylesheet" href="../styles/fonts.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <div class="popup-shell">
+    <header class="popup-ribbon">
+      <div class="ribbon-brand">
+        <span class="cat-avatar">
+          <img src="../assets/icon48.png" alt="Baboosh">
+        </span>
+        <div class="ribbon-title">
+          <strong data-i18n="extName">Baboosh Translate</strong>
+          <span class="ribbon-status">
+            <i class="status-dot" id="statusDot"></i>
+            <span id="statusText" data-i18n="autoDetect">Auto-detect</span>
+          </span>
+        </div>
+      </div>
+      <div class="ribbon-actions">
+        <button type="button" class="bt-icon-btn" id="openOptions" data-i18n-title="extensionSettings" data-i18n-aria-label="extensionSettings" title="Extension Settings" aria-label="Extension Settings">
+          <span data-bt-icon="settings"></span>
+        </button>
+        <button type="button" class="bt-icon-btn" id="openAbout" data-i18n-title="aboutExtension" data-i18n-aria-label="aboutExtension" title="About Baboosh" aria-label="About Baboosh">
+          <span data-bt-icon="info"></span>
+        </button>
+      </div>
+    </header>
 
-  <div class="popup-header">
-    <img src="../assets/icon48.png" alt="Baboosh Icon">
-    <h3 data-i18n="extName">Baboosh Translate</h3>
+    <main class="popup-stream bt-scroll-clean" id="streamArea" aria-live="polite">
+      <section class="empty-state" id="emptyState">
+        <img src="../assets/icon128.png" alt="" class="bt-cat-bob">
+        <h2 data-i18n="emptyTitle">Ready when you are</h2>
+        <p data-i18n="emptySub">Type below or select any text on a page to translate calmly.</p>
+      </section>
+
+      <div class="msg-group user" id="sourceMsg" hidden>
+        <div class="msg-bubble source bt-bidi" id="sourceBubbleText"></div>
+        <div class="msg-meta">
+          <span class="lang-tag src" id="sourceLangTag">AUTO</span>
+          <span class="char-count" id="sourceCharCount">0 / 5,000</span>
+          <button type="button" class="bt-icon-btn msg-audio-btn" id="sourceAudioBtn" data-i18n-title="listen" data-i18n-aria-label="listen" title="Listen" aria-label="Listen">
+            <span data-bt-icon="volume"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="msg-group bot" id="targetMsg" hidden>
+        <div class="msg-row">
+          <span class="cat-avatar small" id="replyAvatar">
+            <img src="../assets/icon32.png" alt="">
+          </span>
+          <div class="msg-bubble target" id="targetBubble">
+            <div class="loading-box" id="loadingState" hidden>
+              <span class="loading-label" data-i18n="loadingLabel">Baboosh is translating…</span>
+              <div class="bt-skeleton-line sk-wide"></div>
+              <div class="bt-skeleton-line sk-mid"></div>
+            </div>
+
+            <div class="error-box" id="errorState" hidden>
+              <img src="../assets/icon128.png" alt="" class="error-cat">
+              <div class="error-content">
+                <p class="error-title" id="errorText"></p>
+                <button type="button" class="bt-primary-btn" id="retryBtn">
+                  <span data-bt-icon="retry"></span>
+                  <span data-i18n="retry">Try again</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="target-text bt-bidi bt-scroll-clean" id="targetText" hidden></div>
+          </div>
+        </div>
+        <div class="msg-meta target-meta" id="targetActions" hidden>
+          <span class="lang-tag tgt" id="targetLangTag">FA</span>
+          <button type="button" class="bt-pill-btn action-pill" id="targetAudioBtn">
+            <span id="targetAudioIcon" data-bt-icon="volume"></span>
+            <span data-i18n="listen">Listen</span>
+          </button>
+          <button type="button" class="bt-pill-btn action-pill" id="copyBtn">
+            <span id="copyIcon" data-bt-icon="copy"></span>
+            <span id="copyLabel" data-i18n="copy">Copy</span>
+          </button>
+          <button type="button" class="bt-pill-btn action-pill swap-pill" id="swapBtn" data-i18n-title="swap" data-i18n-aria-label="swap" title="Swap languages" aria-label="Swap languages">
+            <span data-bt-icon="swap"></span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="popup-composer">
+      <div class="input-pill">
+        <textarea id="composerInput" class="bt-bidi bt-scroll-clean" rows="1" data-i18n-placeholder="inputPlaceholder" placeholder="Type or paste text to translate…" maxlength="5500"></textarea>
+        <button type="button" class="send-btn" id="translateBtn" data-i18n-title="translateAction" data-i18n-aria-label="translateAction" title="Translate" aria-label="Translate">
+          <span data-bt-icon="send"></span>
+        </button>
+      </div>
+      <div class="composer-bar">
+        <select id="popupLangSelect" class="bt-select" data-i18n-aria-label="targetLanguage" aria-label="Target Language"></select>
+        <div class="composer-controls">
+          <button type="button" class="bt-pill-btn audio-chip" id="audioModeBtn" data-i18n-title="instantAudio" title="Instant Pronunciation">
+            <span id="audioModeIcon" data-bt-icon="volume"></span>
+            <span id="audioModeLabel" data-i18n="autoChip">Auto</span>
+          </button>
+          <div class="bt-seg" role="group" data-i18n-aria-label="accent" aria-label="Pronunciation Accent">
+            <button type="button" id="btnAccentUS" data-i18n="accentShortUS">US</button>
+            <button type="button" id="btnAccentUK" data-i18n="accentShortUK">UK</button>
+          </div>
+        </div>
+      </div>
+      <label class="composer-toggle-row" for="selectionIconToggle">
+        <span data-i18n="showSelectionIcon">Show icon when I select text</span>
+        <span class="bt-switch">
+          <input type="checkbox" id="selectionIconToggle" checked>
+          <span class="bt-switch-track" aria-hidden="true"></span>
+        </span>
+      </label>
+    </footer>
   </div>
-
-  <div class="menu-item">
-    <span>🔊 <span data-i18n="instantAudio">Instant Audio</span></span>
-    <label class="switch">
-      <input type="checkbox" id="instantAudioToggle">
-      <span class="slider"></span>
-    </label>
-  </div>
-
-  <div class="menu-item" style="flex-direction: column; align-items: stretch; gap: 8px;">
-    <span data-i18n="accent">Pronunciation Accent</span>
-    <div class="segment-control">
-      <button class="segment-btn" id="btnAccentUS">🇺🇸 <span data-i18n="accentUS">US</span></button>
-      <button class="segment-btn" id="btnAccentUK">🇬🇧 <span data-i18n="accentUK">UK</span></button>
-    </div>
-  </div>
-
-  <div class="divider"></div>
-
-  <div class="menu-item">
-    <span data-i18n="targetLanguage">Target Language</span>
-    <select id="popupLangSelect" class="popup-select"></select>
-  </div>
-
-  <div class="divider"></div>
-
-  <a href="#" id="openOptions" class="menu-item menu-link"><span>⚙️ <span data-i18n="extensionSettings">Extension Settings</span></span></a>
-  <a href="#" id="openAbout" class="menu-item menu-link"><span>ℹ️ <span data-i18n="aboutExtension">About Baboosh</span></span></a>
-
-  <div class="popup-footer" data-app-version></div>
 
   <script src="../utils/i18n.js"></script>
   <script src="../utils/settings.js"></script>
+  <script src="../utils/messaging.js"></script>
+  <script src="../utils/icons.js"></script>
+  <script src="../content/audioPlayer.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

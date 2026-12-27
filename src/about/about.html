@@ -1,71 +1,62 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title data-i18n="aboutTitle">About Baboosh Translate</title>
-    <link rel="stylesheet" href="about.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title data-i18n="aboutTitle">About Baboosh Translate</title>
+  <link rel="stylesheet" href="../styles/fonts.css">
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="about.css">
 </head>
 <body>
-    <div class="container">
-        <!-- Application Header -->
-        <div class="app-header">
-            <img src="../assets/icon48.png" alt="Baboosh Icon" class="app-icon">
-            <h1 data-i18n="extName">Baboosh Translate</h1>
-            <span class="version-tag" data-app-version></span>
+  <main class="about-container">
+    <article class="about-card">
+      <header class="about-head">
+        <img src="../assets/icon128.png" alt="Baboosh" class="about-cat bt-cat-bob">
+        <div>
+          <h1 data-i18n="extName">Baboosh Translate</h1>
+          <span class="version-pill" data-app-version></span>
         </div>
+      </header>
 
-        <!-- Dedication & Memorial Message Section -->
-        <div class="card message-card">
-            <p class="greeting">❤️ My dear Nastaran,</p>
-            
-            <p class="love-letter">
-                I love you so much. 
-                You are the cutest person in the world to me.
-            </p>
+      <section class="dedication-box">
+        <p class="greeting">
+          <span class="heart-icon" data-bt-icon="heart"></span>
+          <span data-i18n="greeting">My dear Nastaran,</span>
+        </p>
+        <p data-i18n="loveLetter">I love you so much. You are the cutest person in the world to me.</p>
+        <p class="memorial-text" data-i18n="memorial">On a different note, the name of this application comes from a cat named Baboosh. Baboosh will always be remembered with love.</p>
+        <p class="signature">
+          <span data-i18n="signatureLead">With all my love,</span>
+          <strong>Ellie</strong>
+        </p>
+      </section>
 
-            <div class="divider"></div>
+      <section class="links-grid">
+        <a href="mailto:umellie8@gmail.com" class="credit-card">
+          <span class="credit-icon mail" data-bt-icon="mail"></span>
+          <span class="credit-text">
+            <span class="credit-label" data-i18n="emailLabel">Email Support</span>
+            <span class="credit-value">umellie8@gmail.com</span>
+          </span>
+        </a>
 
-            <p class="memorial-text">
-                On a different note, the name of this application comes from 
-                a cat named Baboosh. 
-                Baboosh will always be remembered with love.
-            </p>
+        <a href="https://github.com/um-ellie/baboosh-translator" target="_blank" rel="noopener" class="credit-card">
+          <span class="credit-icon code" data-bt-icon="code"></span>
+          <span class="credit-text">
+            <span class="credit-label" data-i18n="githubLabel">GitHub Repository</span>
+            <span class="credit-value">github.com/um-ellie/baboosh-translator</span>
+          </span>
+        </a>
+      </section>
 
-            <p class="signature">
-                With all my love,<br>
-                <strong>Ellie</strong>
-            </p>
-        </div>
+      <footer class="about-footer" data-i18n="aboutFooter">Made with love in memory of Baboosh</footer>
+    </article>
+  </main>
 
-        <!-- Links & Developer Credits Section -->
-        <div class="card credits-card">
-            <h2>Developer & Project Credits</h2>
-            
-            <div class="links-grid">
-                <a href="mailto:umellie8@gmail.com" class="credit-link">
-                    <span class="icon">✉️</span>
-                    <div class="link-text">
-                        <span class="label">Email Support</span>
-                        <span class="value">umellie8@gmail.com</span>
-                    </div>
-                </a>
-
-                <a href="https://github.com/um-ellie/baboosh-translator" target="_blank" rel="noopener" class="credit-link">
-                    <span class="icon">💻</span>
-                    <div class="link-text">
-                        <span class="label">GitHub Repository</span>
-                        <span class="value">github.com/um-ellie/baboosh-translator</span>
-                    </div>
-                </a>
-            </div>
-        </div>
-
-        <!-- Footer -->
-        <footer>
-            Made with ❤️ in memory of Baboosh
-        </footer>
-    </div>
   <script src="../utils/i18n.js" data-i18n-auto></script>
+  <script src="../utils/icons.js"></script>
+  <script src="about.js"></script>
 </body>
 </html>

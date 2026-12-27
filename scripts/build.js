@@ -87,13 +87,26 @@ function buildManifest(target, options = {}) {
   return manifest;
 }
 
-function copyDirectory(source, destination) {
+const EXCLUDED_ASSET_FILES = new Set(['preview.png', 'icon512.png']);
+
+function shouldCopyFile(sourcePath, root) {
+  const rel = path.relative(root, sourcePath).split(path.sep).join('/');
+  if (rel.startsWith('src/assets/')) {
+    return !EXCLUDED_ASSET_FILES.has(path.basename(sourcePath));
+  }
+  return true;
+}
+
+function copyDirectory(source, destination, root = source) {
   fs.mkdirSync(destination, { recursive: true });
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     const from = path.join(source, entry.name);
     const to = path.join(destination, entry.name);
-    if (entry.isDirectory()) copyDirectory(from, to);
-    else fs.copyFileSync(from, to);
+    if (entry.isDirectory()) {
+      copyDirectory(from, to, root);
+    } else if (shouldCopyFile(from, root)) {
+      fs.copyFileSync(from, to);
+    }
   }
 }
 
@@ -120,9 +133,9 @@ function buildTarget(target, options = {}) {
   const output = path.join(distRoot, target);
 
   fs.rmSync(output, { recursive: true, force: true });
-  copyDirectory(path.join(root, 'src'), path.join(output, 'src'));
+  copyDirectory(path.join(root, 'src'), path.join(output, 'src'), root);
   if (fs.existsSync(path.join(root, '_locales'))) {
-    copyDirectory(path.join(root, '_locales'), path.join(output, '_locales'));
+    copyDirectory(path.join(root, '_locales'), path.join(output, '_locales'), root);
   }
 
   const manifest = buildManifest(target, { root });
@@ -164,6 +177,8 @@ if (require.main === module) {
 module.exports = {
   BACKGROUND_SCRIPTS,
   TARGET_OVERRIDES,
+  EXCLUDED_ASSET_FILES,
+  shouldCopyFile,
   loadBuildConfig,
   buildManifest,
   syncManifestFiles,

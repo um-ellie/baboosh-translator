@@ -62,8 +62,12 @@
       });
     }
 
-    function translateText(text) {
-      return send({ action: ACTIONS.TRANSLATE, text }, 'Translation error.');
+    function translateText(text, targetLang) {
+      const payload = { action: ACTIONS.TRANSLATE, text };
+      if (typeof targetLang === 'string' && targetLang) {
+        payload.targetLang = targetLang;
+      }
+      return send(payload, 'Translation error.');
     }
 
     function getAudio(text, lang) {
@@ -90,8 +94,14 @@
       if (!message || typeof message.text !== 'string') return false;
 
       if (message.action === ACTIONS.TRANSLATE && typeof handlers.translate === 'function') {
+        const overrideLang =
+          typeof message.targetLang === 'string' && message.targetLang ? message.targetLang : null;
         Promise.resolve()
-          .then(() => handlers.translate(message.text))
+          .then(() =>
+            overrideLang !== null
+              ? handlers.translate(message.text, overrideLang)
+              : handlers.translate(message.text)
+          )
           .then(sendResponse)
           .catch(() => sendResponse({ success: false, error: 'Translation error.' }));
         return true;

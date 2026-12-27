@@ -49,6 +49,22 @@ test('createMessageClient and attachMessageDispatcher exchange translate and aud
   assert.deepEqual(audio, { success: true, audioDataUrls: ['url:Hello:null'] });
 });
 
+test('translateText forwards optional targetLang override to dispatcher', async () => {
+  const runtime = createFakeRuntime();
+  let received = null;
+  attachMessageDispatcher(runtime, {
+    async translate(text, targetLang) {
+      received = { text, targetLang };
+      return { success: true, translation: 'Bonjour', sourceLang: 'en', targetLang };
+    }
+  });
+
+  const client = createMessageClient(runtime);
+  const res = await client.translateText('Hello', 'fr');
+  assert.deepEqual(received, { text: 'Hello', targetLang: 'fr' });
+  assert.equal(res.targetLang, 'fr');
+});
+
 test('createMessageClient surfaces lastError, null response, and invalidated context', async () => {
   const errorRuntime = createFakeRuntime({
     lastError: { message: 'Extension context invalidated.' },

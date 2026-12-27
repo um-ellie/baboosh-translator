@@ -46,7 +46,7 @@ test('on-disk manifest files match base manifest generation', () => {
   }
 });
 
-test('buildTarget emits complete extension directory into temp dir', () => {
+test('buildTarget emits complete extension directory into temp dir and excludes oversized preview assets', () => {
   const tempDist = fs.mkdtempSync(path.join(os.tmpdir(), 'baboosh-build-'));
   try {
     for (const target of ['chrome', 'firefox']) {
@@ -58,8 +58,18 @@ test('buildTarget emits complete extension directory into temp dir', () => {
       assert.ok(fs.existsSync(path.join(result.output, 'src/background/translator.js')));
       assert.ok(fs.existsSync(path.join(result.output, 'src/content/audioPlayer.js')));
       assert.ok(fs.existsSync(path.join(result.output, 'src/content/geometry.js')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/utils/icons.js')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/utils/fonts.js')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/styles/tokens.css')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/styles/fonts.css')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/vazirmatn-arabic-vf.woff2')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/vazirmatn-latin-vf.woff2')));
+      assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/inter-latin-vf.woff2')));
+      assert.ok(!fs.existsSync(path.join(result.output, 'src/assets/preview.png')), 'preview.png should be excluded');
+      assert.ok(!fs.existsSync(path.join(result.output, 'src/assets/icon512.png')), 'icon512.png should be excluded');
       const emitted = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
       assert.deepEqual(emitted, buildManifest(target, { root }));
+      assert.ok(emitted.web_accessible_resources[0].resources.includes('src/assets/fonts/*.woff2'));
     }
   } finally {
     fs.rmSync(tempDist, { recursive: true, force: true });

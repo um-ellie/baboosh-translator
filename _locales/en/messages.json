@@ -45,7 +45,7 @@
     "message": "British (UK)"
   },
   "langFa": {
-    "message": "Persian (فارسی)"
+    "message": "Persian · فارسی"
   },
   "langEs": {
     "message": "Spanish (Español)"
@@ -88,5 +88,152 @@
   },
   "errorTtsUnavailable": {
     "message": "Pronunciation is temporarily unavailable."
+  },
+  "autoDetect": {
+    "message": "Auto-detect"
+  },
+  "reverseTag": {
+    "message": "Auto-reversed"
+  },
+  "inputPlaceholder": {
+    "message": "Type or paste text to translate…"
+  },
+  "copy": {
+    "message": "Copy"
+  },
+  "copied": {
+    "message": "Copied!"
+  },
+  "swap": {
+    "message": "Swap languages"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "translateAction": {
+    "message": "Translate"
+  },
+  "showOriginal": {
+    "message": "Show original"
+  },
+  "hideOriginal": {
+    "message": "Hide original"
+  },
+  "emptyTitle": {
+    "message": "Ready when you are"
+  },
+  "emptySub": {
+    "message": "Type below or select any text on a page to translate calmly."
+  },
+  "loadingLabel": {
+    "message": "Baboosh is translating…"
+  },
+  "optionsSub": {
+    "message": "Changes sync across Chrome and Firefox automatically."
+  },
+  "autoChip": {
+    "message": "Auto"
+  },
+  "manualChip": {
+    "message": "Manual"
+  },
+  "accentShortUS": {
+    "message": "US"
+  },
+  "accentShortUK": {
+    "message": "UK"
+  },
+  "closeLabel": {
+    "message": "Close"
+  },
+  "greeting": {
+    "message": "My dear Nastaran,"
+  },
+  "loveLetter": {
+    "message": "I love you so much. You are the cutest person in the world to me."
+  },
+  "memorial": {
+    "message": "On a different note, the name of this application comes from a cat named Baboosh. Baboosh will always be remembered with love."
+  },
+  "signatureLead": {
+    "message": "With all my love,"
+  },
+  "emailLabel": {
+    "message": "Email Support"
+  },
+  "githubLabel": {
+    "message": "GitHub Repository"
+  },
+  "aboutFooter": {
+    "message": "Made with love in memory of Baboosh"
+  },
+  "langEn": {
+    "message": "English"
+  },
+  "showSelectionIcon": {
+    "message": "Show icon when I select text"
+  },
+  "showSelectionIconDesc": {
+    "message": "Display the floating cat icon beside selected text on web pages. Turning this off does not affect translating in the popup."
+  },
+  "listenOriginal": {
+    "message": "Listen to original"
+  },
+  "listenTranslation": {
+    "message": "Listen to translation"
+  },
+  "stopAudio": {
+    "message": "Stop audio"
+  },
+  "copyTranslation": {
+    "message": "Copy translation"
+  },
+  "copyFailed": {
+    "message": "Copy failed"
+  },
+  "expandOriginal": {
+    "message": "Expand original text"
+  },
+  "collapseOriginal": {
+    "message": "Collapse original text"
+  },
+  "pinCard": {
+    "message": "Pin card"
+  },
+  "unpinCard": {
+    "message": "Unpin card"
+  },
+  "dragHandle": {
+    "message": "Drag card. Use arrow keys to move."
+  },
+  "changeTargetLang": {
+    "message": "Change target language"
+  },
+  "targetLangMenu": {
+    "message": "Target language"
+  },
+  "cardMoved": {
+    "message": "Card moved"
+  },
+  "langNameEn": {
+    "message": "English"
+  },
+  "langNameFa": {
+    "message": "Persian"
+  },
+  "langNameIt": {
+    "message": "Italian"
+  },
+  "langNameEs": {
+    "message": "Spanish"
+  },
+  "langNameFr": {
+    "message": "French"
+  },
+  "langNameDe": {
+    "message": "German"
+  },
+  "langNameZh": {
+    "message": "Chinese"
   }
 }

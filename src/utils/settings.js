@@ -15,7 +15,7 @@
   ];
 
   const SUPPORTED_LANGUAGES = [
-    { code: 'fa', messageKey: 'langFa', label: 'Persian (فارسی)' },
+    { code: 'fa', messageKey: 'langFa', label: 'Persian · فارسی' },
     { code: 'it', messageKey: 'langIt', label: 'Italian (Italiano)' },
     { code: 'es', messageKey: 'langEs', label: 'Spanish (Español)' },
     { code: 'fr', messageKey: 'langFr', label: 'French (Français)' },
@@ -26,7 +26,9 @@
   const DEFAULT_SETTINGS = Object.freeze({
     audioPref: 'auto',
     accentPref: 'en-us',
-    targetLang: 'fa'
+    targetLang: 'fa',
+    showOriginal: false,
+    showSelectionIcon: true
   });
 
   const VALID_ACCENT_CODES = new Set(SUPPORTED_ACCENTS.map(item => item.code));
@@ -37,7 +39,12 @@
     return {
       audioPref: VALID_AUDIO_PREFS.includes(input.audioPref) ? input.audioPref : DEFAULT_SETTINGS.audioPref,
       accentPref: VALID_ACCENT_CODES.has(input.accentPref) ? input.accentPref : DEFAULT_SETTINGS.accentPref,
-      targetLang: VALID_LANGUAGE_CODES.has(input.targetLang) ? input.targetLang : DEFAULT_SETTINGS.targetLang
+      targetLang: VALID_LANGUAGE_CODES.has(input.targetLang) ? input.targetLang : DEFAULT_SETTINGS.targetLang,
+      showOriginal: typeof input.showOriginal === 'boolean' ? input.showOriginal : DEFAULT_SETTINGS.showOriginal,
+      showSelectionIcon:
+        typeof input.showSelectionIcon === 'boolean'
+          ? input.showSelectionIcon
+          : DEFAULT_SETTINGS.showSelectionIcon
     };
   }
 
@@ -103,6 +110,10 @@
         if (VALID_AUDIO_PREFS.includes(partial.audioPref)) sanitized.audioPref = partial.audioPref;
         if (VALID_ACCENT_CODES.has(partial.accentPref)) sanitized.accentPref = partial.accentPref;
         if (VALID_LANGUAGE_CODES.has(partial.targetLang)) sanitized.targetLang = partial.targetLang;
+        if (typeof partial.showOriginal === 'boolean') sanitized.showOriginal = partial.showOriginal;
+        if (typeof partial.showSelectionIcon === 'boolean') {
+          sanitized.showSelectionIcon = partial.showSelectionIcon;
+        }
       }
       if (Object.keys(sanitized).length > 0) {
         await adapter.set(sanitized);

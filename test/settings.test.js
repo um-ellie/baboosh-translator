@@ -22,13 +22,37 @@ function createMemoryStorage(initial = {}) {
 
 test('normalizeSettings applies defaults and rejects invalid values', () => {
   assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+  assert.equal(DEFAULT_SETTINGS.showSelectionIcon, true);
   assert.deepEqual(
-    normalizeSettings({ audioPref: 'invalid', accentPref: 'en-au', targetLang: 'xx' }),
+    normalizeSettings({
+      audioPref: 'invalid',
+      accentPref: 'en-au',
+      targetLang: 'xx',
+      showOriginal: 'yes',
+      showSelectionIcon: 'no'
+    }),
     DEFAULT_SETTINGS
   );
+  // Existing users without showSelectionIcon in storage keep it enabled by default
+  assert.equal(
+    normalizeSettings({ audioPref: 'manual', accentPref: 'en-gb', targetLang: 'it' }).showSelectionIcon,
+    true
+  );
   assert.deepEqual(
-    normalizeSettings({ audioPref: 'manual', accentPref: 'en-gb', targetLang: 'it' }),
-    { audioPref: 'manual', accentPref: 'en-gb', targetLang: 'it' }
+    normalizeSettings({
+      audioPref: 'manual',
+      accentPref: 'en-gb',
+      targetLang: 'it',
+      showOriginal: true,
+      showSelectionIcon: false
+    }),
+    {
+      audioPref: 'manual',
+      accentPref: 'en-gb',
+      targetLang: 'it',
+      showOriginal: true,
+      showSelectionIcon: false
+    }
   );
 });
 
@@ -36,15 +60,28 @@ test('createSettingsStore loads defaults and merges valid partial saves', async 
   const store = createSettingsStore(createMemoryStorage());
   assert.deepEqual(await store.load(), DEFAULT_SETTINGS);
 
-  const afterAccent = await store.save({ accentPref: 'en-gb', unknown: 'ignored' });
+  const afterAccent = await store.save({
+    accentPref: 'en-gb',
+    showOriginal: true,
+    showSelectionIcon: false,
+    unknown: 'ignored'
+  });
   assert.deepEqual(afterAccent, {
     audioPref: 'auto',
     accentPref: 'en-gb',
-    targetLang: 'fa'
+    targetLang: 'fa',
+    showOriginal: true,
+    showSelectionIcon: false
   });
 
-  const afterInvalid = await store.save({ targetLang: 'nope' });
+  const afterInvalid = await store.save({
+    targetLang: 'nope',
+    showOriginal: 'invalid',
+    showSelectionIcon: 'invalid'
+  });
   assert.equal(afterInvalid.targetLang, 'fa');
+  assert.equal(afterInvalid.showOriginal, true);
+  assert.equal(afterInvalid.showSelectionIcon, false);
 });
 
 test('catalog entries have unique codes and locale keys', () => {

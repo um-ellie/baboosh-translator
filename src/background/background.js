@@ -15,9 +15,9 @@ const translator = globalThis.BabooshTranslator.createTranslator({
 });
 
 globalThis.BabooshMessaging.attachMessageDispatcher(chrome.runtime, {
-  async translate(text) {
+  async translate(text, targetLang) {
     const settings = await settingsStore.load();
-    return translator.translate(text, settings.targetLang);
+    return translator.translate(text, targetLang || settings.targetLang);
   },
   async getAudio(text, lang) {
     const settings = await settingsStore.load();
