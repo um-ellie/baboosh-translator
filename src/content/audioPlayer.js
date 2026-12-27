@@ -216,8 +216,78 @@
     return { unlock, play, stop };
   }
 
+  function createAudioButtonRegistry(options = {}) {
+    const activeClass = options.activeClass || 'is-playing';
+    const renderIdleIcon = options.renderIdleIcon || (() => null);
+    const renderPlayingIcon = options.renderPlayingIcon || (() => null);
+    const entries = new Map();
+
+    function setPlaying(key, playing) {
+      const entry = entries.get(key);
+      if (!entry) return;
+      entry.playing = Boolean(playing);
+      if (entry.button && entry.button.classList) {
+        entry.button.classList.toggle(activeClass, entry.playing);
+      }
+      if (entry.button && typeof entry.button.setAttribute === 'function') {
+        entry.button.setAttribute('aria-pressed', String(entry.playing));
+        const label = entry.playing ? entry.stopLabel : entry.playLabel;
+        if (label) {
+          entry.button.setAttribute('aria-label', label);
+          entry.button.title = label;
+        }
+      }
+      if (entry.iconSlot && typeof entry.iconSlot.replaceChildren === 'function') {
+        const iconNode = entry.playing ? renderPlayingIcon() : renderIdleIcon();
+        if (iconNode) {
+          entry.iconSlot.replaceChildren(iconNode);
+        }
+      }
+    }
+
+    function register(key, entry) {
+      entries.set(key, {
+        button: entry.button,
+        iconSlot: entry.iconSlot,
+        playLabel: entry.playLabel || '',
+        stopLabel: entry.stopLabel || '',
+        playing: false
+      });
+    }
+
+    function isPlaying(key) {
+      const entry = entries.get(key);
+      return Boolean(entry && entry.playing);
+    }
+
+    function toggleOrPlay(key, player, getPayload) {
+      if (isPlaying(key)) {
+        player.stop();
+        return false;
+      }
+      const payload = typeof getPayload === 'function' ? getPayload() : null;
+      if (!payload || !payload.text) return false;
+      player.unlock();
+      player.play(payload.text, payload.lang || null, key);
+      return true;
+    }
+
+    function clear() {
+      entries.clear();
+    }
+
+    return {
+      register,
+      setPlaying,
+      isPlaying,
+      toggleOrPlay,
+      clear
+    };
+  }
+
   return {
     decodeDataUrlToBytes,
-    createAudioPlayer
+    createAudioPlayer,
+    createAudioButtonRegistry
   };
 });

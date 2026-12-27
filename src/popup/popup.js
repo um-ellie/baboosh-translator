@@ -1,8 +1,10 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const MAX_CHARS = 5000;
   const i18n = globalThis.BabooshI18n;
   const settings = globalThis.BabooshSettings;
+  const translation = globalThis.BabooshTranslation;
   const icons = globalThis.BabooshIcons;
+  const MAX_CHARS = translation.MAX_TRANSLATION_CHARS;
+  const MAX_CHARS_LABEL = MAX_CHARS.toLocaleString('en-US');
   const store = settings.createSettingsStore();
   const messenger = globalThis.BabooshMessaging.createMessageClient();
 
@@ -15,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const sourceLangTag = document.getElementById('sourceLangTag');
   const sourceCharCount = document.getElementById('sourceCharCount');
   const sourceAudioBtn = document.getElementById('sourceAudioBtn');
+  const sourceAudioIcon = document.getElementById('sourceAudioIcon');
 
   const targetMsg = document.getElementById('targetMsg');
   const replyAvatar = document.getElementById('replyAvatar');
@@ -46,7 +49,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const msg = (key, fallback) => i18n.getMessage(key, fallback);
 
-  settings.populateLanguageSelect(langSelect, msg);
+  function populateLanguageSelect(selectEl) {
+    if (!selectEl) return;
+    selectEl.textContent = '';
+    for (const lang of settings.SUPPORTED_LANGUAGES) {
+      const option = document.createElement('option');
+      option.value = lang.code;
+      option.setAttribute('data-i18n', lang.messageKey);
+      option.textContent = msg(lang.messageKey, lang.label);
+      selectEl.appendChild(option);
+    }
+  }
+
+  populateLanguageSelect(langSelect);
   i18n.applyToDocument(document);
   icons.hydrateIcons(document);
 
@@ -59,29 +74,34 @@ document.addEventListener('DOMContentLoaded', () => {
   let requestToken = 0;
   let copyTimer = null;
 
+  const audioButtons = globalThis.BabooshAudioPlayer.createAudioButtonRegistry({
+    activeClass: 'is-active',
+    renderIdleIcon: () => icons.createIcon('volume', document),
+    renderPlayingIcon: () => icons.createEqualizer(document)
+  });
+
+  audioButtons.register('source', {
+    button: sourceAudioBtn,
+    iconSlot: sourceAudioIcon,
+    playLabel: msg('listenOriginal', 'Listen to original'),
+    stopLabel: msg('stopAudio', 'Stop audio')
+  });
+  audioButtons.register('target', {
+    button: targetAudioBtn,
+    iconSlot: targetAudioIcon,
+    playLabel: msg('listenTranslation', 'Listen to translation'),
+    stopLabel: msg('stopAudio', 'Stop audio')
+  });
+
   const audioPlayer = globalThis.BabooshAudioPlayer.createAudioPlayer({
     fetchAudio: (text, lang) => messenger.getAudio(text, lang),
     onStateChange: ({ playing, key }) => {
-      if (key === 'source') {
-        sourceAudioBtn.classList.toggle('is-active', playing);
-        sourceAudioBtn.replaceChildren(playing ? icons.createEqualizer(document) : icons.createIcon('volume', document));
-      } else if (key === 'target') {
-        targetAudioBtn.classList.toggle('is-active', playing);
-        targetAudioIcon.replaceChildren(playing ? icons.createEqualizer(document) : icons.createIcon('volume', document));
-      }
+      audioButtons.setPlaying(key, playing);
     }
   });
 
-  function formatLangCode(code) {
-    if (!code) return 'AUTO';
-    return code.split('-')[0].toUpperCase();
-  }
-
-  function applyDirection(el, lang, text) {
-    const dir = lang ? i18n.getDirection(lang) : i18n.isRtlText(text) ? 'rtl' : 'ltr';
-    el.dir = dir;
-    el.classList.toggle('bt-fa', dir === 'rtl');
-  }
+  const applyDirection = (el, lang, text) =>
+    translation.applyElementDirection(el, lang, text, i18n);
 
   function setStatus(text, mode = 'normal') {
     statusText.textContent = text;
@@ -131,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sourceBubbleText.textContent = text;
     applyDirection(sourceBubbleText, null, text);
     sourceLangTag.textContent = i18n.isRtlText(text) ? 'FA' : 'AUTO';
-    sourceCharCount.textContent = `${text.length.toLocaleString('en-US')} / 5,000`;
+    sourceCharCount.textContent = `${text.length.toLocaleString('en-US')} / ${MAX_CHARS_LABEL}`;
     sourceCharCount.classList.toggle('is-warn', text.length > MAX_CHARS);
 
     loadingState.hidden = false;
@@ -142,7 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     streamArea.scrollTop = streamArea.scrollHeight;
   }
 
-  function showError(message, textLength = activeSourceText.length) {
+  function showError(message, errorCode = null) {
     replyAvatar.classList.remove('bt-cat-bob');
     replyAvatar.classList.add('is-error');
     targetMsg.classList.add('is-error');
@@ -151,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
     targetActions.hidden = true;
     errorState.hidden = false;
     errorText.textContent = message;
-    retryBtn.hidden = textLength > MAX_CHARS || textLength === 0;
+    retryBtn.hidden = !translation.canRetryTranslationError(errorCode);
     setStatus(msg('errorTranslationFailed', 'Translation error.'), 'error');
     streamArea.scrollTop = streamArea.scrollHeight;
   }
@@ -168,20 +188,21 @@ document.addEventListener('DOMContentLoaded', () => {
     targetTextEl.hidden = false;
     targetActions.hidden = false;
 
-    sourceLangTag.textContent = formatLangCode(activeSourceLang);
+    sourceLangTag.textContent = translation.formatLangCode(activeSourceLang);
     applyDirection(sourceBubbleText, activeSourceLang, activeSourceText);
 
-    targetLangTag.textContent = formatLangCode(activeTargetLang);
+    targetLangTag.textContent = translation.formatLangCode(activeTargetLang);
     targetTextEl.textContent = activeTargetText;
     applyDirection(targetTextEl, activeTargetLang, activeTargetText);
 
-    const isReversed =
-      !activeOverrideTarget &&
-      currentSettings.targetLang === 'fa' &&
-      activeSourceLang &&
-      i18n.isRtlLanguage(activeSourceLang) &&
-      activeTargetLang === 'en';
-    const pair = `${formatLangCode(activeSourceLang)} → ${formatLangCode(activeTargetLang)}`;
+    const isReversed = translation.isAutoReversed(
+      currentSettings.targetLang,
+      activeSourceLang,
+      activeTargetLang,
+      activeOverrideTarget,
+      i18n.isRtlLanguage
+    );
+    const pair = `${translation.formatLangCode(activeSourceLang)} → ${translation.formatLangCode(activeTargetLang)}`;
     setStatus(
       isReversed ? `${pair} · ${msg('reverseTag', 'Auto-reversed')}` : pair,
       isReversed ? 'reverse' : 'normal'
@@ -204,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showLoading(text);
 
     if (text.length > MAX_CHARS) {
-      showError(msg('errorTextTooLong', 'Please select 5,000 characters or fewer.'), text.length);
+      showError(msg('errorTextTooLong', 'Please select 5,000 characters or fewer.'), 'errorTextTooLong');
       return;
     }
 
@@ -220,7 +241,8 @@ document.addEventListener('DOMContentLoaded', () => {
       showError(
         response && response.error
           ? response.error
-          : msg('errorTranslationFailed', 'Translation error.')
+          : msg('errorTranslationFailed', 'Translation error.'),
+        response && response.errorCode ? response.errorCode : null
       );
     }
   }
@@ -271,32 +293,35 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   sourceAudioBtn.addEventListener('click', () => {
-    if (!activeSourceText) return;
-    audioPlayer.unlock();
-    audioPlayer.play(activeSourceText, activeSourceLang, 'source');
+    audioButtons.toggleOrPlay('source', audioPlayer, () => ({
+      text: activeSourceText,
+      lang: activeSourceLang
+    }));
   });
 
   targetAudioBtn.addEventListener('click', () => {
-    if (!activeTargetText) return;
-    audioPlayer.unlock();
-    audioPlayer.play(activeTargetText, activeTargetLang, 'target');
+    audioButtons.toggleOrPlay('target', audioPlayer, () => ({
+      text: activeTargetText,
+      lang: activeTargetLang
+    }));
   });
 
-  copyBtn.addEventListener('click', () => {
-    if (!activeTargetText || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-      return;
-    }
-    navigator.clipboard.writeText(activeTargetText).then(() => {
-      clearTimeout(copyTimer);
+  copyBtn.addEventListener('click', async () => {
+    if (!activeTargetText) return;
+    const ok = await translation.copyTextWithFallback(activeTargetText);
+    clearTimeout(copyTimer);
+    if (ok) {
       copyBtn.classList.add('is-success');
       copyIcon.replaceChildren(icons.createIcon('check', document));
       copyLabel.textContent = msg('copied', 'Copied!');
-      copyTimer = setTimeout(() => {
-        copyBtn.classList.remove('is-success');
-        copyIcon.replaceChildren(icons.createIcon('copy', document));
-        copyLabel.textContent = msg('copy', 'Copy');
-      }, 1400);
-    }).catch(() => {});
+    } else {
+      copyLabel.textContent = msg('copyFailed', 'Copy failed');
+    }
+    copyTimer = setTimeout(() => {
+      copyBtn.classList.remove('is-success');
+      copyIcon.replaceChildren(icons.createIcon('copy', document));
+      copyLabel.textContent = msg('copy', 'Copy');
+    }, 1400);
   });
 
   swapBtn.addEventListener('click', () => {
@@ -309,7 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
     activeSourceText = prevTarget;
     activeOverrideTarget = prevSourceLang;
     sourceBubbleText.textContent = prevTarget;
-    sourceCharCount.textContent = `${prevTarget.length.toLocaleString('en-US')} / 5,000`;
+    sourceCharCount.textContent = `${prevTarget.length.toLocaleString('en-US')} / ${MAX_CHARS_LABEL}`;
     sourceCharCount.classList.toggle('is-warn', prevTarget.length > MAX_CHARS);
     showResult({
       translation: prevSource,

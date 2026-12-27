@@ -9,6 +9,7 @@ const DEFAULT_ROOT = path.resolve(__dirname, '..');
 const BACKGROUND_SCRIPTS = [
   'src/utils/i18n.js',
   'src/utils/settings.js',
+  'src/utils/translation.js',
   'src/utils/messaging.js',
   'src/background/translator.js',
   'src/background/background.js'

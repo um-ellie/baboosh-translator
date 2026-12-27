@@ -266,3 +266,13 @@
     hydrateIcons
   };
 });
+
+if (
+  typeof document !== 'undefined' &&
+  document.currentScript &&
+  document.currentScript.hasAttribute('data-icons-auto')
+) {
+  document.addEventListener('DOMContentLoaded', () => {
+    globalThis.BabooshIcons.hydrateIcons(document);
+  });
+}

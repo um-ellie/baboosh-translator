@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { decodeDataUrlToBytes, createAudioPlayer } = require('../src/content/audioPlayer.js');
+const { decodeDataUrlToBytes, createAudioPlayer, createAudioButtonRegistry } = require('../src/content/audioPlayer.js');
 
 const silentLogger = { warn() {}, error() {} };
 
@@ -165,4 +165,65 @@ test('falls back to HTMLAudioElement when decodeAudioData fails', async () => {
 
   assert.equal(createdAudios.length, 1);
   assert.equal(createdAudios[0].played, true);
+});
+
+test('createAudioButtonRegistry updates active state, ARIA labels, icon slot, and toggles stop', () => {
+  const classes = new Set();
+  const attrs = {};
+  const replaced = [];
+  const calls = [];
+
+  const button = {
+    title: '',
+    classList: {
+      toggle(name, force) {
+        if (force) classes.add(name);
+        else classes.delete(name);
+      }
+    },
+    setAttribute(k, v) { attrs[k] = v; }
+  };
+  const iconSlot = {
+    replaceChildren(node) { replaced.push(node); }
+  };
+  const player = {
+    unlock: () => calls.push(['unlock']),
+    play: (...args) => calls.push(['play', ...args]),
+    stop: () => calls.push(['stop'])
+  };
+
+  const registry = createAudioButtonRegistry({
+    activeClass: 'is-playing',
+    renderIdleIcon: () => 'idle-icon',
+    renderPlayingIcon: () => 'eq-icon'
+  });
+
+  registry.register('source', {
+    button,
+    iconSlot,
+    playLabel: 'Listen',
+    stopLabel: 'Stop'
+  });
+
+  // First click plays
+  assert.equal(registry.toggleOrPlay('source', player, () => ({ text: 'Hello', lang: 'en' })), true);
+  assert.deepEqual(calls, [['unlock'], ['play', 'Hello', 'en', 'source']]);
+
+  // Simulate playing state update
+  registry.setPlaying('source', true);
+  assert.equal(classes.has('is-playing'), true);
+  assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(attrs['aria-label'], 'Stop');
+  assert.equal(button.title, 'Stop');
+  assert.equal(replaced.at(-1), 'eq-icon');
+
+  // Second click stops instead of restarting
+  assert.equal(registry.toggleOrPlay('source', player, () => ({ text: 'Hello', lang: 'en' })), false);
+  assert.deepEqual(calls.at(-1), ['stop']);
+
+  registry.setPlaying('source', false);
+  assert.equal(classes.has('is-playing'), false);
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(attrs['aria-label'], 'Listen');
+  assert.equal(replaced.at(-1), 'idle-icon');
 });

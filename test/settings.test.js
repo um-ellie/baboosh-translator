@@ -4,6 +4,7 @@ const {
   DEFAULT_SETTINGS,
   SUPPORTED_ACCENTS,
   SUPPORTED_LANGUAGES,
+  getLanguageDisplayName,
   normalizeSettings,
   createSettingsStore
 } = require('../src/utils/settings.js');
@@ -23,12 +24,12 @@ function createMemoryStorage(initial = {}) {
 test('normalizeSettings applies defaults and rejects invalid values', () => {
   assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
   assert.equal(DEFAULT_SETTINGS.showSelectionIcon, true);
+  assert.equal('showOriginal' in DEFAULT_SETTINGS, false);
   assert.deepEqual(
     normalizeSettings({
       audioPref: 'invalid',
       accentPref: 'en-au',
       targetLang: 'xx',
-      showOriginal: 'yes',
       showSelectionIcon: 'no'
     }),
     DEFAULT_SETTINGS
@@ -43,14 +44,12 @@ test('normalizeSettings applies defaults and rejects invalid values', () => {
       audioPref: 'manual',
       accentPref: 'en-gb',
       targetLang: 'it',
-      showOriginal: true,
       showSelectionIcon: false
     }),
     {
       audioPref: 'manual',
       accentPref: 'en-gb',
       targetLang: 'it',
-      showOriginal: true,
       showSelectionIcon: false
     }
   );
@@ -62,7 +61,6 @@ test('createSettingsStore loads defaults and merges valid partial saves', async 
 
   const afterAccent = await store.save({
     accentPref: 'en-gb',
-    showOriginal: true,
     showSelectionIcon: false,
     unknown: 'ignored'
   });
@@ -70,21 +68,24 @@ test('createSettingsStore loads defaults and merges valid partial saves', async 
     audioPref: 'auto',
     accentPref: 'en-gb',
     targetLang: 'fa',
-    showOriginal: true,
     showSelectionIcon: false
   });
 
   const afterInvalid = await store.save({
     targetLang: 'nope',
-    showOriginal: 'invalid',
     showSelectionIcon: 'invalid'
   });
   assert.equal(afterInvalid.targetLang, 'fa');
-  assert.equal(afterInvalid.showOriginal, true);
   assert.equal(afterInvalid.showSelectionIcon, false);
 });
 
-test('catalog entries have unique codes and locale keys', () => {
+test('catalog entries have unique codes, locale keys, and display name lookup', () => {
   assert.equal(new Set(SUPPORTED_ACCENTS.map(a => a.code)).size, SUPPORTED_ACCENTS.length);
   assert.equal(new Set(SUPPORTED_LANGUAGES.map(l => l.code)).size, SUPPORTED_LANGUAGES.length);
+  assert.equal(getLanguageDisplayName('en'), 'English');
+  assert.equal(getLanguageDisplayName('fa'), 'Persian');
+  assert.equal(getLanguageDisplayName('zh-CN'), 'Chinese');
+  assert.equal(getLanguageDisplayName('en-US'), 'English');
+  assert.equal(getLanguageDisplayName(''), 'Auto-detect');
+  assert.equal(getLanguageDisplayName('ja'), 'JA');
 });

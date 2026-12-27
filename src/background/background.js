@@ -2,6 +2,7 @@ if (typeof importScripts === 'function' && !globalThis.BabooshTranslator) {
   importScripts(
     '../utils/i18n.js',
     '../utils/settings.js',
+    '../utils/translation.js',
     '../utils/messaging.js',
     './translator.js'
   );

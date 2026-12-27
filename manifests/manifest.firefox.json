@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "__MSG_extDescription__",
   "permissions": [
     "contextMenus",
@@ -16,6 +16,7 @@
     "scripts": [
       "src/utils/i18n.js",
       "src/utils/settings.js",
+      "src/utils/translation.js",
       "src/utils/messaging.js",
       "src/background/translator.js",
       "src/background/background.js"
@@ -52,11 +53,13 @@
       "js": [
         "src/utils/i18n.js",
         "src/utils/settings.js",
+        "src/utils/translation.js",
         "src/utils/messaging.js",
         "src/utils/icons.js",
         "src/utils/fonts.js",
         "src/content/geometry.js",
         "src/content/audioPlayer.js",
+        "src/content/cardController.js",
         "src/content/content.js"
       ],
       "all_frames": true

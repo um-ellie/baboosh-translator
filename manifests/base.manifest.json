@@ -31,11 +31,13 @@
       "js": [
         "src/utils/i18n.js",
         "src/utils/settings.js",
+        "src/utils/translation.js",
         "src/utils/messaging.js",
         "src/utils/icons.js",
         "src/utils/fonts.js",
         "src/content/geometry.js",
         "src/content/audioPlayer.js",
+        "src/content/cardController.js",
         "src/content/content.js"
       ],
       "all_frames": true

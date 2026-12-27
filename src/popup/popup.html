@@ -45,8 +45,8 @@
         <div class="msg-meta">
           <span class="lang-tag src" id="sourceLangTag">AUTO</span>
           <span class="char-count" id="sourceCharCount">0 / 5,000</span>
-          <button type="button" class="bt-icon-btn msg-audio-btn" id="sourceAudioBtn" data-i18n-title="listen" data-i18n-aria-label="listen" title="Listen" aria-label="Listen">
-            <span data-bt-icon="volume"></span>
+          <button type="button" class="bt-icon-btn msg-audio-btn" id="sourceAudioBtn" data-i18n-title="listen" data-i18n-aria-label="listen" title="Listen" aria-label="Listen" aria-pressed="false">
+            <span id="sourceAudioIcon" data-bt-icon="volume"></span>
           </button>
         </div>
       </div>
@@ -126,6 +126,7 @@
 
   <script src="../utils/i18n.js"></script>
   <script src="../utils/settings.js"></script>
+  <script src="../utils/translation.js"></script>
   <script src="../utils/messaging.js"></script>
   <script src="../utils/icons.js"></script>
   <script src="../content/audioPlayer.js"></script>

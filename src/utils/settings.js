@@ -10,42 +10,68 @@
   const VALID_AUDIO_PREFS = ['auto', 'manual'];
 
   const SUPPORTED_ACCENTS = [
-    { code: 'en-us', flag: '🇺🇸', messageKey: 'accentUS', label: 'American (US)' },
-    { code: 'en-gb', flag: '🇬🇧', messageKey: 'accentUK', label: 'British (UK)' }
+    { code: 'en-us', messageKey: 'accentUS', label: 'American (US)' },
+    { code: 'en-gb', messageKey: 'accentUK', label: 'British (UK)' }
   ];
 
   const SUPPORTED_LANGUAGES = [
-    { code: 'fa', messageKey: 'langFa', label: 'Persian · فارسی' },
-    { code: 'it', messageKey: 'langIt', label: 'Italian (Italiano)' },
-    { code: 'es', messageKey: 'langEs', label: 'Spanish (Español)' },
-    { code: 'fr', messageKey: 'langFr', label: 'French (Français)' },
-    { code: 'de', messageKey: 'langDe', label: 'German (Deutsch)' },
-    { code: 'zh-CN', messageKey: 'langZh', label: 'Chinese (中文)' }
+    { code: 'fa', messageKey: 'langFa', label: 'Persian · فارسی', nameKey: 'langNameFa', nameLabel: 'Persian' },
+    { code: 'it', messageKey: 'langIt', label: 'Italian (Italiano)', nameKey: 'langNameIt', nameLabel: 'Italian' },
+    { code: 'es', messageKey: 'langEs', label: 'Spanish (Español)', nameKey: 'langNameEs', nameLabel: 'Spanish' },
+    { code: 'fr', messageKey: 'langFr', label: 'French (Français)', nameKey: 'langNameFr', nameLabel: 'French' },
+    { code: 'de', messageKey: 'langDe', label: 'German (Deutsch)', nameKey: 'langNameDe', nameLabel: 'German' },
+    { code: 'zh-CN', messageKey: 'langZh', label: 'Chinese (中文)', nameKey: 'langNameZh', nameLabel: 'Chinese' }
   ];
+
+  const LANGUAGE_DISPLAY_NAMES = Object.freeze({
+    en: ['langNameEn', 'English'],
+    ...Object.fromEntries(SUPPORTED_LANGUAGES.map(lang => [lang.code, [lang.nameKey, lang.nameLabel]]))
+  });
 
   const DEFAULT_SETTINGS = Object.freeze({
     audioPref: 'auto',
     accentPref: 'en-us',
     targetLang: 'fa',
-    showOriginal: false,
     showSelectionIcon: true
   });
 
   const VALID_ACCENT_CODES = new Set(SUPPORTED_ACCENTS.map(item => item.code));
   const VALID_LANGUAGE_CODES = new Set(SUPPORTED_LANGUAGES.map(item => item.code));
 
+  const SETTING_VALIDATORS = Object.freeze({
+    audioPref: value => VALID_AUDIO_PREFS.includes(value),
+    accentPref: value => VALID_ACCENT_CODES.has(value),
+    targetLang: value => VALID_LANGUAGE_CODES.has(value),
+    showSelectionIcon: value => typeof value === 'boolean'
+  });
+
+  function sanitizeSettingsPatch(raw) {
+    const sanitized = {};
+    if (!raw || typeof raw !== 'object') return sanitized;
+    for (const [key, isValid] of Object.entries(SETTING_VALIDATORS)) {
+      if (isValid(raw[key])) {
+        sanitized[key] = raw[key];
+      }
+    }
+    return sanitized;
+  }
+
   function normalizeSettings(raw) {
-    const input = raw && typeof raw === 'object' ? raw : {};
     return {
-      audioPref: VALID_AUDIO_PREFS.includes(input.audioPref) ? input.audioPref : DEFAULT_SETTINGS.audioPref,
-      accentPref: VALID_ACCENT_CODES.has(input.accentPref) ? input.accentPref : DEFAULT_SETTINGS.accentPref,
-      targetLang: VALID_LANGUAGE_CODES.has(input.targetLang) ? input.targetLang : DEFAULT_SETTINGS.targetLang,
-      showOriginal: typeof input.showOriginal === 'boolean' ? input.showOriginal : DEFAULT_SETTINGS.showOriginal,
-      showSelectionIcon:
-        typeof input.showSelectionIcon === 'boolean'
-          ? input.showSelectionIcon
-          : DEFAULT_SETTINGS.showSelectionIcon
+      ...DEFAULT_SETTINGS,
+      ...sanitizeSettingsPatch(raw)
     };
+  }
+
+  function getLanguageDisplayName(code, getMessage) {
+    const translate = typeof getMessage === 'function' ? getMessage : (_key, fallback) => fallback;
+    if (!code) return translate('autoDetect', 'Auto-detect');
+    const exact = LANGUAGE_DISPLAY_NAMES[code];
+    if (exact) return translate(exact[0], exact[1]);
+    const base = String(code).split('-')[0];
+    const fallback = LANGUAGE_DISPLAY_NAMES[base];
+    if (fallback) return translate(fallback[0], fallback[1]);
+    return String(code).toUpperCase();
   }
 
   function createChromeStorageAdapter(storageArea) {
@@ -105,16 +131,7 @@
     }
 
     async function save(partial) {
-      const sanitized = {};
-      if (partial && typeof partial === 'object') {
-        if (VALID_AUDIO_PREFS.includes(partial.audioPref)) sanitized.audioPref = partial.audioPref;
-        if (VALID_ACCENT_CODES.has(partial.accentPref)) sanitized.accentPref = partial.accentPref;
-        if (VALID_LANGUAGE_CODES.has(partial.targetLang)) sanitized.targetLang = partial.targetLang;
-        if (typeof partial.showOriginal === 'boolean') sanitized.showOriginal = partial.showOriginal;
-        if (typeof partial.showSelectionIcon === 'boolean') {
-          sanitized.showSelectionIcon = partial.showSelectionIcon;
-        }
-      }
+      const sanitized = sanitizeSettingsPatch(partial);
       if (Object.keys(sanitized).length > 0) {
         await adapter.set(sanitized);
       }
@@ -124,28 +141,15 @@
     return { load, save };
   }
 
-  function populateLanguageSelect(selectEl, getMessage) {
-    if (!selectEl) return;
-    const translate = typeof getMessage === 'function' ? getMessage : (key, fallback) => fallback;
-    selectEl.textContent = '';
-    const doc = selectEl.ownerDocument;
-    for (const lang of SUPPORTED_LANGUAGES) {
-      const option = doc.createElement('option');
-      option.value = lang.code;
-      option.setAttribute('data-i18n', lang.messageKey);
-      option.textContent = translate(lang.messageKey, lang.label);
-      selectEl.appendChild(option);
-    }
-  }
-
   return {
     DEFAULT_SETTINGS,
     VALID_AUDIO_PREFS,
     SUPPORTED_ACCENTS,
     SUPPORTED_LANGUAGES,
+    LANGUAGE_DISPLAY_NAMES,
+    getLanguageDisplayName,
     normalizeSettings,
     createChromeStorageAdapter,
-    createSettingsStore,
-    populateLanguageSelect
+    createSettingsStore
   };
 });

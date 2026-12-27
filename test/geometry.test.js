@@ -1,10 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  snapshotDocRect,
+  docRectToViewportRect,
   positionOverlay,
   classifyTextLength,
   clampDraggedPosition,
-  positionCardAvoidingSelection
+  positionCardAvoidingSelection,
+  computeCardLayout
 } = require('../src/content/geometry.js');
 
 test('positionOverlay places icon below-right of selection and accounts for scroll', () => {
@@ -22,7 +25,7 @@ test('positionOverlay clamps overflow on right and flips above when overflowing 
     { left: 700, right: 790, top: 550, bottom: 580 },
     { width: 280, height: 140 },
     { width: 800, height: 600, scrollX: 0, scrollY: 0 },
-    'box'
+    { anchorX: 'left', gapX: 0, gapY: 8, marginX: 16, marginY: 8 }
   );
   assert.deepEqual(pos, { left: 504, top: 402 });
 });
@@ -32,9 +35,49 @@ test('positionOverlay clamps negative left and top inside viewport margins', () 
     { left: -40, right: -10, top: -90, bottom: -80 },
     { width: 200, height: 100 },
     { width: 800, height: 600, scrollX: 0, scrollY: 50 },
-    'box'
+    { anchorX: 'left', gapX: 0, gapY: 8, marginX: 16, marginY: 8 }
   );
   assert.deepEqual(pos, { left: 16, top: 58 });
+});
+
+test('snapshotDocRect and docRectToViewportRect round-trip scroll offsets', () => {
+  const rect = { left: 100, right: 200, top: 50, bottom: 80 };
+  const vp = { width: 800, height: 600, scrollX: 40, scrollY: 300 };
+  const docRect = snapshotDocRect(rect, vp);
+  assert.deepEqual(docRect, { left: 140, right: 240, top: 350, bottom: 380 });
+  assert.deepEqual(docRectToViewportRect(docRect, vp), rect);
+});
+
+test('computeCardLayout caps long cards and clamps custom dragged positions', () => {
+  const vp = { width: 800, height: 600, scrollX: 0, scrollY: 100 };
+  const anchorDocRect = { left: 100, right: 240, top: 180, bottom: 204 };
+
+  const longLayout = computeCardLayout({
+    anchorDocRect,
+    overlayWidth: 380,
+    naturalHeight: 700,
+    viewport: vp,
+    cardMode: 'long'
+  });
+  assert.equal(longLayout.constrained, true);
+  assert.ok(longLayout.maxHeight <= 460);
+  assert.ok(longLayout.maxHeight >= 220);
+
+  const customLayout = computeCardLayout({
+    anchorDocRect,
+    overlayWidth: 320,
+    naturalHeight: 650,
+    scrollHeight: 650,
+    viewport: vp,
+    hasCustomPosition: true,
+    currentLeft: -50,
+    currentTop: 900
+  });
+  assert.equal(customLayout.placement, 'custom');
+  assert.equal(customLayout.constrained, true);
+  assert.equal(customLayout.left, 12);
+  assert.equal(customLayout.maxHeight, 576);
+  assert.equal(customLayout.top, 12);
 });
 
 test('classifyTextLength separates word, sentence, and long text', () => {

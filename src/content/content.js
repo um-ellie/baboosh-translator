@@ -1,21 +1,14 @@
 const i18n = globalThis.BabooshI18n;
 const settingsCatalog = globalThis.BabooshSettings;
+const translation = globalThis.BabooshTranslation;
 const settingsStore = settingsCatalog.createSettingsStore();
 const messenger = globalThis.BabooshMessaging.createMessageClient();
 const geometry = globalThis.BabooshGeometry;
+const cardControllerFactory = globalThis.BabooshCardController;
 const icons = globalThis.BabooshIcons;
 const fonts = globalThis.BabooshFonts;
 
 const ICON_STROKE = 1.75;
-const LANG_NAME_KEYS = Object.freeze({
-  en: ['langNameEn', 'English'],
-  fa: ['langNameFa', 'Persian'],
-  it: ['langNameIt', 'Italian'],
-  es: ['langNameEs', 'Spanish'],
-  fr: ['langNameFr', 'French'],
-  de: ['langNameDe', 'German'],
-  'zh-CN': ['langNameZh', 'Chinese']
-});
 
 let shadowHost = null;
 let shadowRoot = null;
@@ -27,12 +20,18 @@ let activeCopyTimer = null;
 let activeAnnounceTimer = null;
 let selectionIconEnabled = true;
 let activeCleanup = null;
+let activeController = null;
 let lastAnnouncement = '';
-const audioButtons = new Map();
 
 function cardIcon(name) {
   return icons.createIcon(name, document, 'bt-icon-svg', { strokeWidth: ICON_STROKE });
 }
+
+const audioButtons = globalThis.BabooshAudioPlayer.createAudioButtonRegistry({
+  activeClass: 'is-playing',
+  renderIdleIcon: () => cardIcon('volume'),
+  renderPlayingIcon: () => icons.createEqualizer(document)
+});
 
 function applySelectionIconSetting(enabled) {
   selectionIconEnabled = enabled !== false;
@@ -61,17 +60,7 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged)
 const audioPlayer = globalThis.BabooshAudioPlayer.createAudioPlayer({
   fetchAudio: (text, lang) => messenger.getAudio(text, lang),
   onStateChange: ({ playing, key }) => {
-    const entry = audioButtons.get(key);
-    if (!entry) return;
-    entry.playing = playing;
-    entry.btn.classList.toggle('is-playing', playing);
-    entry.btn.setAttribute('aria-pressed', String(playing));
-    const label = playing ? entry.stopLabel : entry.playLabel;
-    entry.btn.setAttribute('aria-label', label);
-    entry.btn.title = label;
-    entry.iconSlot.replaceChildren(
-      playing ? icons.createEqualizer(document) : cardIcon('volume')
-    );
+    audioButtons.setPlaying(key, playing);
   }
 });
 
@@ -104,34 +93,14 @@ function getViewport() {
   };
 }
 
-function formatLangCode(code) {
-  if (!code) return 'AUTO';
-  return code.split('-')[0].toUpperCase();
-}
-
 function getLangDisplayName(code) {
-  if (!code) return i18n.getMessage('autoDetect', 'Auto-detect');
-  const exact = LANG_NAME_KEYS[code];
-  if (exact) return i18n.getMessage(exact[0], exact[1]);
-  const base = code.split('-')[0];
-  const fallback = LANG_NAME_KEYS[base];
-  if (fallback) return i18n.getMessage(fallback[0], fallback[1]);
-  return code.toUpperCase();
+  return settingsCatalog.getLanguageDisplayName(code, (key, fallback) =>
+    i18n.getMessage(key, fallback)
+  );
 }
 
 function applyElementDirection(element, lang, fallbackText = '') {
-  const direction = lang
-    ? i18n.getDirection(lang)
-    : i18n.isRtlText(fallbackText)
-      ? 'rtl'
-      : 'ltr';
-  element.dir = direction;
-  element.classList.toggle('bt-fa', direction === 'rtl');
-  if (lang) {
-    element.lang = lang;
-  } else {
-    element.removeAttribute('lang');
-  }
+  return translation.applyElementDirection(element, lang, fallbackText, i18n);
 }
 
 function getUiDirection() {
@@ -140,48 +109,6 @@ function getUiDirection() {
       ? chrome.i18n.getUILanguage()
       : 'en';
   return i18n.getDirection(uiLang);
-}
-
-function legacyCopy(text) {
-  const previousFocus = document.activeElement;
-  const field = document.createElement('textarea');
-  field.value = text;
-  field.setAttribute('readonly', '');
-  field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
-  document.body.append(field);
-  field.select();
-  try {
-    return document.execCommand('copy');
-  } catch {
-    return false;
-  } finally {
-    field.remove();
-    if (previousFocus && typeof previousFocus.focus === 'function') {
-      previousFocus.focus({ preventScroll: true });
-    }
-  }
-}
-
-function snapshotDocRect(rect) {
-  const scrollX = window.scrollX || 0;
-  const scrollY = window.scrollY || 0;
-  return {
-    left: rect.left + scrollX,
-    right: rect.right + scrollX,
-    top: rect.top + scrollY,
-    bottom: rect.bottom + scrollY
-  };
-}
-
-function docRectToViewportRect(docRect) {
-  const scrollX = window.scrollX || 0;
-  const scrollY = window.scrollY || 0;
-  return {
-    left: docRect.left - scrollX,
-    right: docRect.right - scrollX,
-    top: docRect.top - scrollY,
-    bottom: docRect.bottom - scrollY
-  };
 }
 
 document.addEventListener('selectionchange', () => {
@@ -269,7 +196,7 @@ function showTranslationBox(rect) {
   }
 
   const selectedText = selectedTextGlobal;
-  const anchorDocRect = snapshotDocRect(anchorRect);
+  const anchorDocRect = geometry.snapshotDocRect(anchorRect, getViewport());
 
   const labels = {
     extName: i18n.getMessage('extName', 'Baboosh Translate'),
@@ -292,19 +219,10 @@ function showTranslationBox(rect) {
     errorTranslationFailed: i18n.getMessage('errorTranslationFailed', 'Translation error.')
   };
 
-  let currentSourceText = selectedText;
-  let currentTargetText = '';
-  let detectedSourceLang = null;
-  let finalTargetLang = null;
-  let configuredTargetLang = 'fa';
-  let sourceExpanded = false;
-  let langMenuOpen = false;
-  let isPinned = false;
-  let hasCustomPosition = false;
-  let cardMode = geometry.classifyTextLength(selectedText, '');
-  let translateRequestToken = 0;
   let resizeRaf = 0;
   let sourceOverflowObserver = null;
+
+  const initialMode = geometry.classifyTextLength(selectedText, '');
 
   translateBox = document.createElement('div');
   translateBox.id = 'baboosh-main-box';
@@ -312,7 +230,7 @@ function showTranslationBox(rect) {
   translateBox.tabIndex = -1;
   translateBox.setAttribute('role', 'dialog');
   translateBox.setAttribute('aria-label', labels.extName);
-  translateBox.classList.add(`kind-${cardMode}`);
+  translateBox.classList.add(`kind-${initialMode}`);
 
   // Polite live region for screen reader announcements (drag, copy)
   const liveRegion = document.createElement('div');
@@ -337,7 +255,7 @@ function showTranslationBox(rect) {
   // Long text only: centered drag handle + Pin + Close
   const chromeRow = document.createElement('div');
   chromeRow.className = 'baboosh-chrome';
-  chromeRow.hidden = cardMode !== 'long';
+  chromeRow.hidden = initialMode !== 'long';
 
   const dragHandle = document.createElement('button');
   dragHandle.type = 'button';
@@ -379,18 +297,18 @@ function showTranslationBox(rect) {
 
   const sourcePlain = document.createElement('span');
   sourcePlain.className = 'baboosh-source-plain bt-bidi';
-  sourcePlain.textContent = currentSourceText;
-  applyElementDirection(sourcePlain, null, currentSourceText);
+  sourcePlain.textContent = selectedText;
+  applyElementDirection(sourcePlain, null, selectedText);
 
   const sourceToggle = document.createElement('button');
   sourceToggle.type = 'button';
   sourceToggle.className = 'baboosh-source-toggle bt-bidi bt-scroller';
   sourceToggle.hidden = true;
-  sourceToggle.textContent = currentSourceText;
+  sourceToggle.textContent = selectedText;
   sourceToggle.title = labels.expandOriginal;
   sourceToggle.setAttribute('aria-label', labels.expandOriginal);
   sourceToggle.setAttribute('aria-expanded', 'false');
-  applyElementDirection(sourceToggle, null, currentSourceText);
+  applyElementDirection(sourceToggle, null, selectedText);
 
   sourceBody.appendChild(sourcePlain);
   sourceBody.appendChild(sourceToggle);
@@ -404,12 +322,11 @@ function showTranslationBox(rect) {
   const sourceAudioIcon = document.createElement('span');
   sourceAudioIcon.appendChild(cardIcon('volume'));
   sourceAudioBtn.appendChild(sourceAudioIcon);
-  audioButtons.set('source', {
-    btn: sourceAudioBtn,
+  audioButtons.register('source', {
+    button: sourceAudioBtn,
     iconSlot: sourceAudioIcon,
     playLabel: labels.listenOriginal,
-    stopLabel: labels.stopAudio,
-    playing: false
+    stopLabel: labels.stopAudio
   });
 
   sourceRow.appendChild(sourceBody);
@@ -436,12 +353,11 @@ function showTranslationBox(rect) {
   const targetAudioIcon = document.createElement('span');
   targetAudioIcon.appendChild(cardIcon('volume'));
   targetAudioBtn.appendChild(targetAudioIcon);
-  audioButtons.set('target', {
-    btn: targetAudioBtn,
+  audioButtons.register('target', {
+    button: targetAudioBtn,
     iconSlot: targetAudioIcon,
     playLabel: labels.listenTranslation,
-    stopLabel: labels.stopAudio,
-    playing: false
+    stopLabel: labels.stopAudio
   });
 
   const copyBtn = document.createElement('button');
@@ -519,7 +435,8 @@ function showTranslationBox(rect) {
     opt.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
-      selectTargetLanguage(lang.code);
+      controller.selectTargetLanguage(lang.code);
+      dirTrigger.focus({ preventScroll: true });
     });
     langOptionButtons.push(opt);
     langList.appendChild(opt);
@@ -530,20 +447,15 @@ function showTranslationBox(rect) {
   translateBox.appendChild(bottomRow);
   translateBox.appendChild(liveRegion);
 
-  function syncCardMode() {
-    const nextMode = geometry.classifyTextLength(currentSourceText, currentTargetText);
-    cardMode = nextMode;
+  function syncCardMode(state) {
     translateBox.classList.remove('kind-word', 'kind-sentence', 'kind-long');
-    translateBox.classList.add(`kind-${cardMode}`);
-    chromeRow.hidden = cardMode !== 'long';
-    if (cardMode !== 'long' && isPinned) {
-      setPinned(false);
-    }
+    translateBox.classList.add(`kind-${state.cardMode}`);
+    chromeRow.hidden = state.cardMode !== 'long';
   }
 
-  function syncSourceOverflow() {
+  function syncSourceOverflow(state) {
     if (!translateBox) return;
-    if (sourceExpanded) {
+    if (state.sourceExpanded) {
       sourcePlain.hidden = true;
       sourceToggle.hidden = false;
       sourceToggle.classList.add('is-expanded');
@@ -564,7 +476,7 @@ function showTranslationBox(rect) {
     sourcePlain.hidden = false;
     sourceToggle.hidden = true;
     const isOverflowing =
-      sourcePlain.scrollWidth > sourcePlain.clientWidth + 1 || currentSourceText.includes('\n');
+      sourcePlain.scrollWidth > sourcePlain.clientWidth + 1 || state.sourceText.includes('\n');
 
     if (isOverflowing) {
       sourcePlain.hidden = true;
@@ -572,14 +484,17 @@ function showTranslationBox(rect) {
     }
   }
 
-  function syncDirectionUI() {
-    const fallbackSrcCode = i18n.isRtlText(currentSourceText) ? 'FA' : 'AUTO';
-    const srcCode = detectedSourceLang ? formatLangCode(detectedSourceLang) : fallbackSrcCode;
-    const previewTarget =
-      configuredTargetLang === 'fa' && i18n.isRtlText(currentSourceText)
-        ? 'en'
-        : configuredTargetLang;
-    const tgtCode = finalTargetLang || previewTarget;
+  function syncDirectionUI(state) {
+    const fallbackSrcCode = i18n.isRtlText(state.sourceText) ? 'FA' : 'AUTO';
+    const srcCode = state.detectedSourceLang
+      ? translation.formatLangCode(state.detectedSourceLang)
+      : fallbackSrcCode;
+    const previewTarget = translation.resolveTargetLanguage(
+      state.sourceText,
+      state.configuredTargetLang,
+      i18n.isRtlText
+    );
+    const tgtCode = state.finalTargetLang || previewTarget;
     const tgtName = getLangDisplayName(tgtCode);
 
     dirSourceCode.textContent = srcCode;
@@ -587,35 +502,22 @@ function showTranslationBox(rect) {
     dirTrigger.setAttribute('aria-label', `${srcCode} → ${tgtName}. ${labels.changeTargetLang}`);
 
     for (const opt of langOptionButtons) {
-      const selected = opt.getAttribute('data-lang-code') === configuredTargetLang;
+      const selected = opt.getAttribute('data-lang-code') === state.configuredTargetLang;
       opt.setAttribute('aria-selected', String(selected));
     }
   }
 
-  function setLangMenuOpen(open, restoreFocus = false) {
-    langMenuOpen = Boolean(open);
-    langList.hidden = !langMenuOpen;
-    dirTrigger.setAttribute('aria-expanded', String(langMenuOpen));
-    repositionCard();
-    if (langMenuOpen) {
-      const activeOpt =
-        langOptionButtons.find(opt => opt.getAttribute('data-lang-code') === configuredTargetLang) ||
-        langOptionButtons[0];
-      if (activeOpt) {
-        requestAnimationFrame(() => activeOpt.focus({ preventScroll: true }));
-      }
-    } else if (restoreFocus) {
-      dirTrigger.focus({ preventScroll: true });
-    }
-  }
-
-  function setPinned(nextPinned) {
-    isPinned = Boolean(nextPinned);
-    pinBtn.classList.toggle('is-pinned', isPinned);
-    pinBtn.setAttribute('aria-pressed', String(isPinned));
-    const label = isPinned ? labels.unpinCard : labels.pinCard;
+  function syncPinUI(state) {
+    pinBtn.classList.toggle('is-pinned', state.isPinned);
+    pinBtn.setAttribute('aria-pressed', String(state.isPinned));
+    const label = state.isPinned ? labels.unpinCard : labels.pinCard;
     pinBtn.title = label;
     pinBtn.setAttribute('aria-label', label);
+  }
+
+  function syncLangMenuUI(state) {
+    langList.hidden = !state.langMenuOpen;
+    dirTrigger.setAttribute('aria-expanded', String(state.langMenuOpen));
   }
 
   function renderLoading() {
@@ -666,7 +568,7 @@ function showTranslationBox(rect) {
       retryBtn.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
-        runTranslate(configuredTargetLang);
+        controller.retry();
       });
       box.appendChild(retryBtn);
     }
@@ -677,63 +579,30 @@ function showTranslationBox(rect) {
     repositionCard();
   }
 
-  function renderTranslationResult() {
+  function renderTranslationResult(state) {
     const targetTextEl = document.createElement('div');
     targetTextEl.className = 'baboosh-target-text bt-bidi bt-scroller';
-    targetTextEl.textContent = currentTargetText;
-    applyElementDirection(targetTextEl, finalTargetLang, currentTargetText);
+    targetTextEl.textContent = state.targetText;
+    applyElementDirection(targetTextEl, state.finalTargetLang, state.targetText);
     translationMain.replaceChildren(targetTextEl);
 
-    sourcePlain.textContent = currentSourceText;
-    sourceToggle.textContent = currentSourceText;
-    applyElementDirection(sourcePlain, detectedSourceLang, currentSourceText);
-    applyElementDirection(sourceToggle, detectedSourceLang, currentSourceText);
+    sourcePlain.textContent = state.sourceText;
+    sourceToggle.textContent = state.sourceText;
+    applyElementDirection(sourcePlain, state.detectedSourceLang, state.sourceText);
+    applyElementDirection(sourceToggle, state.detectedSourceLang, state.sourceText);
 
-    syncCardMode();
-    syncDirectionUI();
+    syncCardMode(state);
+    syncPinUI(state);
+    syncDirectionUI(state);
     targetAudioBtn.disabled = false;
     copyBtn.disabled = false;
 
     requestAnimationFrame(() => {
-      syncSourceOverflow();
-      repositionCard();
+      if (!translateBox) return;
+      const latest = controller.getState();
+      syncSourceOverflow(latest);
+      repositionCard(latest);
     });
-  }
-
-  function runTranslate(targetLangOverride = null, options = {}) {
-    const token = ++translateRequestToken;
-    if (options.stopAudio !== false) {
-      audioPlayer.stop();
-    }
-    renderLoading();
-    syncDirectionUI();
-    repositionCard();
-
-    messenger.translateText(currentSourceText, targetLangOverride).then(response => {
-      if (!translateBox || token !== translateRequestToken) return;
-      if (response && response.success) {
-        currentTargetText = response.translation;
-        detectedSourceLang = response.sourceLang;
-        finalTargetLang = response.targetLang;
-        renderTranslationResult();
-      } else {
-        const errorCode = response && response.errorCode;
-        const canRetry = errorCode !== 'errorTextTooLong' && errorCode !== 'errorNoText';
-        renderError(
-          response && response.error ? response.error : labels.errorTranslationFailed,
-          canRetry
-        );
-      }
-    });
-  }
-
-  function selectTargetLanguage(langCode) {
-    configuredTargetLang = langCode;
-    finalTargetLang = null;
-    syncDirectionUI();
-    setLangMenuOpen(false, true);
-    settingsStore.save({ targetLang: langCode }).catch(() => {});
-    runTranslate(langCode);
   }
 
   function applyClampedPosition(left, top) {
@@ -749,53 +618,89 @@ function showTranslationBox(rect) {
     translateBox.style.top = `${clamped.top}px`;
   }
 
-  function repositionCard() {
+  function repositionCard(state = controller.getState()) {
     if (!translateBox) return;
     const vp = getViewport();
-    if (hasCustomPosition) {
-      const currentLeft = parseFloat(translateBox.style.left) || 12;
-      const currentTop = parseFloat(translateBox.style.top) || 12;
-      const maxAllowed = Math.max(120, vp.height - 24);
-      translateBox.style.maxHeight = `${maxAllowed}px`;
-      translateBox.classList.toggle('is-constrained', translateBox.scrollHeight > maxAllowed + 1);
-      applyClampedPosition(currentLeft, currentTop);
-      return;
+    if (!state.hasCustomPosition) {
+      // Temporarily lift maxHeight so we measure the card's desired natural height.
+      translateBox.style.maxHeight = '';
+      translateBox.classList.remove('is-constrained');
     }
-
-    // Temporarily lift maxHeight so we measure the card's desired natural height.
-    translateBox.style.maxHeight = '';
-    translateBox.classList.remove('is-constrained');
-    const naturalHeight = translateBox.offsetHeight;
-    const capHeight =
-      cardMode === 'long'
-        ? Math.max(220, Math.min(vp.height * 0.62, 460))
-        : naturalHeight;
-    const desiredHeight = Math.min(naturalHeight, capHeight);
-    const selectionRect = docRectToViewportRect(anchorDocRect);
-    const pos = geometry.positionCardAvoidingSelection(
-      selectionRect,
-      { width: translateBox.offsetWidth, height: desiredHeight },
-      vp,
-      { gapX: 10, gapY: 10, marginX: 12, marginY: 12, minHeight: 110 }
-    );
-    const maxAllowed = Math.min(pos.maxHeight, capHeight);
-    translateBox.classList.toggle('is-constrained', naturalHeight > maxAllowed + 1);
-    translateBox.style.maxHeight = `${maxAllowed}px`;
-    translateBox.style.left = `${pos.left}px`;
-    translateBox.style.top = `${pos.top}px`;
+    const layout = geometry.computeCardLayout({
+      anchorDocRect,
+      overlayWidth: translateBox.offsetWidth,
+      naturalHeight: translateBox.offsetHeight,
+      scrollHeight: translateBox.scrollHeight,
+      viewport: vp,
+      cardMode: state.cardMode,
+      hasCustomPosition: state.hasCustomPosition,
+      currentLeft: parseFloat(translateBox.style.left) || 12,
+      currentTop: parseFloat(translateBox.style.top) || 12,
+      options: { gapX: 10, gapY: 10, marginX: 12, marginY: 12, minHeight: 110 }
+    });
+    translateBox.classList.toggle('is-constrained', layout.constrained);
+    translateBox.style.maxHeight = `${layout.maxHeight}px`;
+    translateBox.style.left = `${layout.left}px`;
+    translateBox.style.top = `${layout.top}px`;
   }
 
+  const controller = cardControllerFactory.createCardController({
+    initialText: selectedText,
+    settingsStore,
+    messenger,
+    audioPlayer,
+    geometry,
+    canRetryError: translation.canRetryTranslationError,
+    defaultErrorMessage: labels.errorTranslationFailed,
+    onClose: removeAllPopups,
+    onStateChange: (state, reason) => {
+      if (!translateBox) return;
+      if (reason === 'loading') {
+        renderLoading();
+        syncDirectionUI(state);
+        repositionCard(state);
+      } else if (reason === 'result') {
+        renderTranslationResult(state);
+      } else if (reason === 'error') {
+        renderError(state.errorMessage, state.canRetry);
+      } else if (reason === 'settings' || reason === 'external-language' || reason === 'language') {
+        syncDirectionUI(state);
+        syncLangMenuUI(state);
+      } else if (reason === 'source-expanded') {
+        syncSourceOverflow(state);
+        repositionCard(state);
+      } else if (reason === 'lang-menu') {
+        syncLangMenuUI(state);
+        repositionCard(state);
+        if (state.langMenuOpen) {
+          const activeOpt =
+            langOptionButtons.find(
+              opt => opt.getAttribute('data-lang-code') === state.configuredTargetLang
+            ) || langOptionButtons[0];
+          if (activeOpt) {
+            requestAnimationFrame(() => activeOpt.focus({ preventScroll: true }));
+          }
+        }
+      } else if (reason === 'pin') {
+        syncPinUI(state);
+      }
+    }
+  });
+  activeController = controller;
+
   // Mount card & initialize UI
-  syncDirectionUI();
+  const initialState = controller.getState();
+  syncDirectionUI(initialState);
   renderLoading();
   shadowRoot.appendChild(translateBox);
-  repositionCard();
-  syncSourceOverflow();
+  repositionCard(initialState);
+  syncSourceOverflow(initialState);
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       if (translateBox) {
-        syncSourceOverflow();
-        repositionCard();
+        const latest = controller.getState();
+        syncSourceOverflow(latest);
+        repositionCard(latest);
       }
     }).catch(() => {});
   }
@@ -813,57 +718,41 @@ function showTranslationBox(rect) {
   pinBtn.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    setPinned(!isPinned);
+    controller.togglePinned();
   });
 
   sourceToggle.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    sourceExpanded = !sourceExpanded;
-    syncSourceOverflow();
-    repositionCard();
+    controller.toggleSourceExpanded();
   });
 
   sourceAudioBtn.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    const entry = audioButtons.get('source');
-    if (entry && entry.playing) {
-      audioPlayer.stop();
-      return;
-    }
-    audioPlayer.unlock();
-    audioPlayer.play(currentSourceText, detectedSourceLang, 'source');
+    const state = controller.getState();
+    audioButtons.toggleOrPlay('source', audioPlayer, () => ({
+      text: state.sourceText,
+      lang: state.detectedSourceLang
+    }));
   });
 
   targetAudioBtn.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    const entry = audioButtons.get('target');
-    if (entry && entry.playing) {
-      audioPlayer.stop();
-      return;
-    }
-    if (!currentTargetText) return;
-    audioPlayer.unlock();
-    audioPlayer.play(currentTargetText, finalTargetLang, 'target');
+    const state = controller.getState();
+    audioButtons.toggleOrPlay('target', audioPlayer, () => ({
+      text: state.targetText,
+      lang: state.finalTargetLang
+    }));
   });
 
   copyBtn.addEventListener('click', async e => {
     e.preventDefault();
     e.stopPropagation();
-    if (!currentTargetText) return;
-    let ok = false;
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(currentTargetText);
-        ok = true;
-      } else {
-        ok = legacyCopy(currentTargetText);
-      }
-    } catch {
-      ok = legacyCopy(currentTargetText);
-    }
+    const text = controller.getState().targetText;
+    if (!text) return;
+    const ok = await translation.copyTextWithFallback(text);
 
     clearTimeout(activeCopyTimer);
     if (ok) {
@@ -889,14 +778,15 @@ function showTranslationBox(rect) {
   dirTrigger.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
-    setLangMenuOpen(!langMenuOpen, false);
+    controller.toggleLangMenu();
   });
 
   langList.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      setLangMenuOpen(false, true);
+      controller.setLangMenuOpen(false);
+      dirTrigger.focus({ preventScroll: true });
       return;
     }
     const idx = langOptionButtons.indexOf(shadowRoot.activeElement);
@@ -934,7 +824,7 @@ function showTranslationBox(rect) {
 
   dragHandle.addEventListener('pointermove', e => {
     if (!dragHandle.hasPointerCapture(e.pointerId) || !translateBox) return;
-    hasCustomPosition = true;
+    controller.markCustomPosition();
     applyClampedPosition(e.clientX - dragOffsetX, e.clientY - dragOffsetY);
   });
 
@@ -944,7 +834,7 @@ function showTranslationBox(rect) {
   dragHandle.addEventListener('lostpointercapture', endDrag);
   dragHandle.addEventListener('pointerup', () => {
     endDrag();
-    if (hasCustomPosition) announce(labels.cardMoved);
+    if (controller.getState().hasCustomPosition) announce(labels.cardMoved);
   });
   dragHandle.addEventListener('pointercancel', endDrag);
 
@@ -962,7 +852,7 @@ function showTranslationBox(rect) {
 
     e.preventDefault();
     e.stopPropagation();
-    hasCustomPosition = true;
+    controller.markCustomPosition();
     applyClampedPosition(boxRect.left + dx, boxRect.top + dy);
     announce(labels.cardMoved);
   });
@@ -972,18 +862,15 @@ function showTranslationBox(rect) {
     if (e.key !== 'Escape' || !translateBox) return;
     e.preventDefault();
     e.stopPropagation();
-    if (langMenuOpen) {
-      setLangMenuOpen(false, true);
-    } else {
-      removeAllPopups();
+    if (controller.handleEscape() === 'menu-closed') {
+      dirTrigger.focus({ preventScroll: true });
     }
   };
 
   const onDocMousedown = e => {
     if (!translateBox) return;
     if (shadowHost && e.composedPath().includes(shadowHost)) return;
-    if (isPinned) return;
-    removeAllPopups();
+    controller.handleOutsideClick();
   };
 
   const scheduleReposition = () => {
@@ -991,18 +878,15 @@ function showTranslationBox(rect) {
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
       if (!translateBox) return;
-      syncSourceOverflow();
-      repositionCard();
+      const latest = controller.getState();
+      syncSourceOverflow(latest);
+      repositionCard(latest);
     });
   };
 
   const onStorageChanged = (changes, areaName) => {
     if (areaName !== 'sync' || !changes.targetLang || !translateBox) return;
-    const nextLang = changes.targetLang.newValue;
-    if (nextLang && nextLang !== configuredTargetLang) {
-      configuredTargetLang = nextLang;
-      syncDirectionUI();
-    }
+    controller.applyExternalTargetLang(changes.targetLang.newValue);
   };
 
   document.addEventListener('keydown', onDocKeydown, true);
@@ -1015,8 +899,8 @@ function showTranslationBox(rect) {
 
   if (typeof ResizeObserver === 'function') {
     sourceOverflowObserver = new ResizeObserver(() => {
-      if (translateBox && !sourceExpanded) {
-        syncSourceOverflow();
+      if (translateBox && !controller.getState().sourceExpanded) {
+        syncSourceOverflow(controller.getState());
       }
     });
     sourceOverflowObserver.observe(sourceBody);
@@ -1041,25 +925,16 @@ function showTranslationBox(rect) {
   };
 
   // Load saved settings (targetLang + auto audio) then translate
-  settingsStore
-    .load()
-    .then(items => {
-      if (!translateBox) return;
-      configuredTargetLang = items.targetLang;
-      syncDirectionUI();
-      if (items.audioPref === 'auto') {
-        audioPlayer.play(selectedText, null, 'source');
-      }
-      runTranslate(configuredTargetLang, { stopAudio: false });
-    })
-    .catch(() => {
-      if (translateBox) runTranslate(configuredTargetLang, { stopAudio: false });
-    });
+  controller.start();
 }
 
 function removeAllPopups() {
   clearTimeout(activeCopyTimer);
   clearTimeout(activeAnnounceTimer);
+  if (activeController) {
+    activeController.destroy();
+    activeController = null;
+  }
   if (activeCleanup) {
     activeCleanup();
     activeCleanup = null;

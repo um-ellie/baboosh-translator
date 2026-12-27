@@ -8,15 +8,36 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const PLACEMENT_PRESETS = Object.freeze({
-    icon: { anchorX: 'right', gapX: 5, gapY: 5, marginX: 10, marginY: 10 },
-    box: { anchorX: 'left', gapX: 0, gapY: 8, marginX: 16, marginY: 8 }
+    icon: { anchorX: 'right', gapX: 5, gapY: 5, marginX: 10, marginY: 10 }
   });
 
-  function positionOverlay(anchorRect, overlaySize, viewport, presetOrOptions = 'box') {
+  function snapshotDocRect(rect, viewport = {}) {
+    const scrollX = viewport.scrollX || 0;
+    const scrollY = viewport.scrollY || 0;
+    return {
+      left: rect.left + scrollX,
+      right: rect.right + scrollX,
+      top: rect.top + scrollY,
+      bottom: rect.bottom + scrollY
+    };
+  }
+
+  function docRectToViewportRect(docRect, viewport = {}) {
+    const scrollX = viewport.scrollX || 0;
+    const scrollY = viewport.scrollY || 0;
+    return {
+      left: docRect.left - scrollX,
+      right: docRect.right - scrollX,
+      top: docRect.top - scrollY,
+      bottom: docRect.bottom - scrollY
+    };
+  }
+
+  function positionOverlay(anchorRect, overlaySize, viewport, presetOrOptions = 'icon') {
     const config =
       typeof presetOrOptions === 'string'
-        ? PLACEMENT_PRESETS[presetOrOptions] || PLACEMENT_PRESETS.box
-        : { ...PLACEMENT_PRESETS.box, ...presetOrOptions };
+        ? PLACEMENT_PRESETS[presetOrOptions] || PLACEMENT_PRESETS.icon
+        : { ...PLACEMENT_PRESETS.icon, ...presetOrOptions };
 
     const scrollX = viewport.scrollX || 0;
     const scrollY = viewport.scrollY || 0;
@@ -140,11 +161,74 @@
     };
   }
 
+  function computeCardLayout({
+    anchorDocRect,
+    overlayWidth,
+    naturalHeight,
+    scrollHeight = naturalHeight,
+    viewport,
+    cardMode = 'sentence',
+    hasCustomPosition = false,
+    currentLeft = 12,
+    currentTop = 12,
+    options = {}
+  }) {
+    const marginX = options.marginX ?? 12;
+    const marginY = options.marginY ?? 12;
+    const gapX = options.gapX ?? 10;
+    const gapY = options.gapY ?? 10;
+    const minHeight = options.minHeight ?? 110;
+
+    if (hasCustomPosition) {
+      const maxAllowed = Math.max(120, viewport.height - marginY * 2);
+      const constrained = scrollHeight > maxAllowed + 1;
+      const effectiveHeight = Math.min(naturalHeight, maxAllowed);
+      const clamped = clampDraggedPosition(
+        currentLeft,
+        currentTop,
+        { width: overlayWidth, height: effectiveHeight },
+        viewport,
+        marginX
+      );
+      return {
+        left: clamped.left,
+        top: clamped.top,
+        maxHeight: maxAllowed,
+        constrained,
+        placement: 'custom'
+      };
+    }
+
+    const capHeight =
+      cardMode === 'long'
+        ? Math.max(220, Math.min(viewport.height * 0.62, 460))
+        : naturalHeight;
+    const desiredHeight = Math.min(naturalHeight, capHeight);
+    const selectionRect = docRectToViewportRect(anchorDocRect, viewport);
+    const pos = positionCardAvoidingSelection(
+      selectionRect,
+      { width: overlayWidth, height: desiredHeight },
+      viewport,
+      { gapX, gapY, marginX, marginY, minHeight }
+    );
+    const maxAllowed = Math.min(pos.maxHeight, capHeight);
+    return {
+      left: pos.left,
+      top: pos.top,
+      maxHeight: maxAllowed,
+      constrained: naturalHeight > maxAllowed + 1,
+      placement: pos.placement
+    };
+  }
+
   return {
     PLACEMENT_PRESETS,
+    snapshotDocRect,
+    docRectToViewportRect,
     positionOverlay,
     classifyTextLength,
     clampDraggedPosition,
-    positionCardAvoidingSelection
+    positionCardAvoidingSelection,
+    computeCardLayout
   };
 });

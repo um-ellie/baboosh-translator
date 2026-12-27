@@ -1,13 +1,16 @@
 (function (root, factory) {
-  const api = factory();
+  const translationPolicy =
+    (root && root.BabooshTranslation) ||
+    (typeof require === 'function' ? require('../utils/translation.js') : null);
+  const api = factory(translationPolicy);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
   if (root) {
     root.BabooshTranslator = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  const MAX_TRANSLATION_CHARS = 5000;
+})(typeof globalThis !== 'undefined' ? globalThis : this, translationPolicy => {
+  const MAX_TRANSLATION_CHARS = translationPolicy ? translationPolicy.MAX_TRANSLATION_CHARS : 5000;
   const MAX_TTS_CHUNKS = 30;
   const MAX_TTS_CHUNK_CHARS = 180;
   const DEFAULT_RTL_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
@@ -118,6 +121,9 @@
     }
 
     function resolveTargetLanguage(text, targetLang) {
+      if (translationPolicy && typeof translationPolicy.resolveTargetLanguage === 'function') {
+        return translationPolicy.resolveTargetLanguage(text, targetLang, isRtlText);
+      }
       if (targetLang === 'fa' && isRtlText(text)) {
         return 'en';
       }

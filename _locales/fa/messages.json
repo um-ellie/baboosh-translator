@@ -113,12 +113,6 @@
   "translateAction": {
     "message": "ترجمه"
   },
-  "showOriginal": {
-    "message": "نمایش متن اصلی"
-  },
-  "hideOriginal": {
-    "message": "پنهان کردن متن اصلی"
-  },
   "emptyTitle": {
     "message": "آماده برای ترجمه"
   },
@@ -166,9 +160,6 @@
   },
   "aboutFooter": {
     "message": "ساخته‌شده با عشق به یاد ببوش"
-  },
-  "langEn": {
-    "message": "انگلیسی (English)"
   },
   "showSelectionIcon": {
     "message": "نمایش آیکون هنگام انتخاب متن"

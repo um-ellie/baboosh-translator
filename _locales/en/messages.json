@@ -113,12 +113,6 @@
   "translateAction": {
     "message": "Translate"
   },
-  "showOriginal": {
-    "message": "Show original"
-  },
-  "hideOriginal": {
-    "message": "Hide original"
-  },
   "emptyTitle": {
     "message": "Ready when you are"
   },
@@ -166,9 +160,6 @@
   },
   "aboutFooter": {
     "message": "Made with love in memory of Baboosh"
-  },
-  "langEn": {
-    "message": "English"
   },
   "showSelectionIcon": {
     "message": "Show icon when I select text"
