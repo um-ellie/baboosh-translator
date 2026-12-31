@@ -18,14 +18,14 @@
   --bt-font-sans: "Baboosh Inter", "Baboosh Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   --bt-font-fa: "Baboosh Vazirmatn", "Baboosh Inter", Tahoma, system-ui, sans-serif;
 
-  /* Light theme — single clean borderless surface */
+  /* Light theme — pure black text on pure white surface */
   --bt-surface: #ffffff;
-  --bt-text: #2d141c;
-  --bt-muted: #6e5960;
-  --bt-sk-base: rgba(45, 20, 28, 0.08);
-  --bt-sk-shine: rgba(45, 20, 28, 0.16);
-  --bt-shadow: 0 18px 42px -12px rgba(62, 11, 23, 0.2), 0 2px 10px rgba(62, 11, 23, 0.06);
-  --bt-scroll-thumb: rgba(45, 20, 28, 0.36);
+  --bt-text: #000000;
+  --bt-muted: #000000;
+  --bt-sk-base: rgba(0, 0, 0, 0.08);
+  --bt-sk-shine: rgba(0, 0, 0, 0.16);
+  --bt-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.2), 0 2px 10px rgba(0, 0, 0, 0.08);
+  --bt-scroll-thumb: rgba(0, 0, 0, 0.36);
 
   font-family: var(--bt-font-sans);
   font-size: 14px;
@@ -37,14 +37,14 @@
 
 @media (prefers-color-scheme: dark) {
   :host {
-    /* Dark theme — exact #31363b surface */
-    --bt-surface: #31363b;
-    --bt-text: #eff0f1;
-    --bt-muted: #b5bcc3;
-    --bt-sk-base: rgba(239, 240, 241, 0.1);
-    --bt-sk-shine: rgba(239, 240, 241, 0.2);
-    --bt-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.56), 0 4px 16px -4px rgba(0, 0, 0, 0.3);
-    --bt-scroll-thumb: #7f868d;
+    /* Dark theme — pure white text on near-black dark gray surface */
+    --bt-surface: #1c1c1c;
+    --bt-text: #ffffff;
+    --bt-muted: #ffffff;
+    --bt-sk-base: rgba(255, 255, 255, 0.1);
+    --bt-sk-shine: rgba(255, 255, 255, 0.2);
+    --bt-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.6), 0 4px 16px -4px rgba(0, 0, 0, 0.35);
+    --bt-scroll-thumb: rgba(255, 255, 255, 0.36);
   }
 }
 
@@ -431,10 +431,25 @@ button:disabled {
   white-space: pre-wrap;
   word-break: break-word;
   overflow-wrap: anywhere;
-  max-height: 96px;
-  overflow-y: auto;
-  padding-inline-end: 6px;
   color: var(--bt-muted);
+}
+
+#baboosh-main-box.is-source-expanded .baboosh-translation-row {
+  flex: 0 0 auto;
+}
+
+#baboosh-main-box.is-source-expanded .baboosh-translation-main {
+  overflow: visible;
+  max-block-size: none;
+}
+
+#baboosh-main-box.is-source-expanded .baboosh-target-text {
+  overflow-y: visible;
+  flex: 0 0 auto;
+}
+
+#baboosh-main-box.is-source-expanded.is-constrained {
+  overflow-y: auto;
 }
 
 .baboosh-source-toggle.is-expanded:hover,

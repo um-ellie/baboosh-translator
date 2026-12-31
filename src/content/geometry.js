@@ -168,6 +168,7 @@
     scrollHeight = naturalHeight,
     viewport,
     cardMode = 'sentence',
+    sourceExpanded = false,
     hasCustomPosition = false,
     currentLeft = 12,
     currentTop = 12,
@@ -199,8 +200,10 @@
       };
     }
 
-    const capHeight =
-      cardMode === 'long'
+    const maxViewportHeight = Math.max(0, viewport.height - marginY * 2);
+    const capHeight = sourceExpanded
+      ? maxViewportHeight
+      : cardMode === 'long'
         ? Math.max(220, Math.min(viewport.height * 0.62, 460))
         : naturalHeight;
     const desiredHeight = Math.min(naturalHeight, capHeight);
@@ -211,6 +214,19 @@
       viewport,
       { gapX, gapY, marginX, marginY, minHeight }
     );
+    if (sourceExpanded && pos.maxHeight < desiredHeight) {
+      const width = Math.min(overlayWidth, Math.max(0, viewport.width - marginX * 2));
+      const left = Math.max(marginX, Math.min(pos.left, Math.max(marginX, viewport.width - width - marginX)));
+      const maxTop = Math.max(marginY, viewport.height - desiredHeight - marginY);
+      const top = Math.max(marginY, Math.min(pos.top, maxTop));
+      return {
+        left,
+        top,
+        maxHeight: maxViewportHeight,
+        constrained: naturalHeight > maxViewportHeight + 1,
+        placement: pos.placement
+      };
+    }
     const maxAllowed = Math.min(pos.maxHeight, capHeight);
     return {
       left: pos.left,

@@ -80,6 +80,66 @@ test('computeCardLayout caps long cards and clamps custom dragged positions', ()
   assert.equal(customLayout.top, 12);
 });
 
+test('computeCardLayout lets expanded source grow to viewport bounds without 460px cap', () => {
+  const vp = { width: 1280, height: 800, scrollX: 0, scrollY: 0 };
+
+  // Fits cleanly below selection even when taller than the collapsed 460px cap
+  const fitsBelow = computeCardLayout({
+    anchorDocRect: { left: 100, right: 500, top: 40, bottom: 70 },
+    overlayWidth: 456,
+    naturalHeight: 580,
+    viewport: vp,
+    cardMode: 'long',
+    sourceExpanded: true
+  });
+  assert.equal(fitsBelow.constrained, false);
+  assert.equal(fitsBelow.placement, 'below');
+  assert.ok(fitsBelow.maxHeight >= 580);
+  assert.ok(fitsBelow.top + 580 <= vp.height - 12);
+
+  // Wide middle selection -> shifts inside viewport so expanded text fits without clipping
+  const wideMiddle = computeCardLayout({
+    anchorDocRect: { left: 80, right: 1200, top: 280, bottom: 420 },
+    overlayWidth: 456,
+    naturalHeight: 560,
+    viewport: vp,
+    cardMode: 'long',
+    sourceExpanded: true
+  });
+  assert.equal(wideMiddle.constrained, false);
+  assert.equal(wideMiddle.maxHeight, vp.height - 24);
+  assert.ok(wideMiddle.top >= 12);
+  assert.ok(wideMiddle.top + 560 <= vp.height - 12);
+  assert.ok(wideMiddle.left >= 12);
+  assert.ok(wideMiddle.left + 456 <= vp.width - 12);
+
+  // Taller than viewport -> constrains strictly inside viewport margins
+  const oversized = computeCardLayout({
+    anchorDocRect: { left: 80, right: 1200, top: 280, bottom: 420 },
+    overlayWidth: 456,
+    naturalHeight: 1400,
+    viewport: vp,
+    cardMode: 'long',
+    sourceExpanded: true
+  });
+  assert.equal(oversized.constrained, true);
+  assert.equal(oversized.maxHeight, vp.height - 24);
+  assert.equal(oversized.top, 12);
+
+  // Tiny viewport never produces a maxHeight larger than viewport minus margins
+  const tiny = computeCardLayout({
+    anchorDocRect: { left: 10, right: 200, top: 20, bottom: 40 },
+    overlayWidth: 456,
+    naturalHeight: 300,
+    viewport: { width: 320, height: 100, scrollX: 0, scrollY: 0 },
+    cardMode: 'long',
+    sourceExpanded: true
+  });
+  assert.equal(tiny.constrained, true);
+  assert.equal(tiny.maxHeight, 76);
+  assert.equal(tiny.top, 12);
+});
+
 test('classifyTextLength separates word, sentence, and long text', () => {
   assert.equal(classifyTextLength('Hello', 'سلام'), 'word');
   assert.equal(classifyTextLength('Good morning', 'صبح بخیر'), 'word');

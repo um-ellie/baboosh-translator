@@ -230,7 +230,7 @@ function showTranslationBox(rect) {
   translateBox.tabIndex = -1;
   translateBox.setAttribute('role', 'dialog');
   translateBox.setAttribute('aria-label', labels.extName);
-  translateBox.classList.add(`kind-${initialMode}`);
+  translateBox.classList.add(`kind-${initialMode}`, 'bt-scroller');
 
   // Polite live region for screen reader announcements (drag, copy)
   const liveRegion = document.createElement('div');
@@ -302,7 +302,7 @@ function showTranslationBox(rect) {
 
   const sourceToggle = document.createElement('button');
   sourceToggle.type = 'button';
-  sourceToggle.className = 'baboosh-source-toggle bt-bidi bt-scroller';
+  sourceToggle.className = 'baboosh-source-toggle bt-bidi';
   sourceToggle.hidden = true;
   sourceToggle.textContent = selectedText;
   sourceToggle.title = labels.expandOriginal;
@@ -456,6 +456,7 @@ function showTranslationBox(rect) {
   function syncSourceOverflow(state) {
     if (!translateBox) return;
     if (state.sourceExpanded) {
+      translateBox.classList.add('is-source-expanded');
       sourcePlain.hidden = true;
       sourceToggle.hidden = false;
       sourceToggle.classList.add('is-expanded');
@@ -466,6 +467,7 @@ function showTranslationBox(rect) {
       return;
     }
 
+    translateBox.classList.remove('is-source-expanded');
     sourceRow.classList.remove('is-expanded');
     sourceToggle.classList.remove('is-expanded');
     sourceToggle.setAttribute('aria-expanded', 'false');
@@ -621,11 +623,9 @@ function showTranslationBox(rect) {
   function repositionCard(state = controller.getState()) {
     if (!translateBox) return;
     const vp = getViewport();
-    if (!state.hasCustomPosition) {
-      // Temporarily lift maxHeight so we measure the card's desired natural height.
-      translateBox.style.maxHeight = '';
-      translateBox.classList.remove('is-constrained');
-    }
+    // Temporarily lift maxHeight so we measure the card's true natural height.
+    translateBox.style.maxHeight = '';
+    translateBox.classList.remove('is-constrained');
     const layout = geometry.computeCardLayout({
       anchorDocRect,
       overlayWidth: translateBox.offsetWidth,
@@ -633,6 +633,7 @@ function showTranslationBox(rect) {
       scrollHeight: translateBox.scrollHeight,
       viewport: vp,
       cardMode: state.cardMode,
+      sourceExpanded: state.sourceExpanded,
       hasCustomPosition: state.hasCustomPosition,
       currentLeft: parseFloat(translateBox.style.left) || 12,
       currentTop: parseFloat(translateBox.style.top) || 12,
@@ -873,7 +874,16 @@ function showTranslationBox(rect) {
     controller.handleOutsideClick();
   };
 
-  const scheduleReposition = () => {
+  const scheduleReposition = e => {
+    if (
+      e &&
+      e.type === 'scroll' &&
+      shadowHost &&
+      (e.target === shadowHost ||
+        (typeof e.composedPath === 'function' && e.composedPath().includes(shadowHost)))
+    ) {
+      return;
+    }
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
