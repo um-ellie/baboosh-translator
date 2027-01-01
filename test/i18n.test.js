@@ -34,7 +34,7 @@ test('applyToDocument updates documentElement lang/dir and body dir', () => {
       getMessage: key => key,
       getUILanguage: () => 'fa'
     },
-    version: '3.1.0'
+    version: '3.2.0'
   });
   assert.equal(doc.documentElement.dir, 'rtl');
   assert.equal(doc.documentElement.lang, 'fa');
