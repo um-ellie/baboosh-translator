@@ -1,17 +1,20 @@
 (function (root, factory) {
-  const api = factory();
+  const i18nModule =
+    (root && root.BabooshI18n) ||
+    (typeof require === 'function' ? require('./i18n.js') : null);
+  const api = factory(i18nModule);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
   if (root) {
     root.BabooshTranslation = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
+})(typeof globalThis !== 'undefined' ? globalThis : this, i18nModule => {
   const MAX_TRANSLATION_CHARS = 5000;
-  const RTL_SCRIPT_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
-  function defaultIsRtlText(text) {
-    return typeof text === 'string' && RTL_SCRIPT_REGEX.test(text.substring(0, 50));
+  function checkRtlText(text, isRtlTextFn) {
+    if (typeof isRtlTextFn === 'function') return isRtlTextFn(text);
+    return i18nModule.isRtlText(text);
   }
 
   function formatLangCode(code) {
@@ -19,8 +22,8 @@
     return String(code).split('-')[0].toUpperCase();
   }
 
-  function resolveTargetLanguage(text, targetLang, isRtlTextFn = defaultIsRtlText) {
-    if (targetLang === 'fa' && isRtlTextFn(text)) {
+  function resolveTargetLanguage(text, targetLang, isRtlTextFn) {
+    if (targetLang === 'fa' && checkRtlText(text, isRtlTextFn)) {
       return 'en';
     }
     return targetLang || 'fa';
@@ -47,7 +50,7 @@
       : 'ltr';
     const isRtlTxt = i18n && typeof i18n.isRtlText === 'function'
       ? i18n.isRtlText(fallbackText)
-      : defaultIsRtlText(fallbackText);
+      : i18nModule.isRtlText(fallbackText);
     const direction = lang ? isRtlLang : isRtlTxt ? 'rtl' : 'ltr';
     element.dir = direction;
     if (element.classList && typeof element.classList.toggle === 'function') {
@@ -102,6 +105,41 @@
     return legacyCopy(text, doc);
   }
 
+  function createCopyFeedback({ onResult, onReset, delayMs = 1400, copyFn = copyTextWithFallback }) {
+    let timer = null;
+    let token = 0;
+    let disposed = false;
+
+    function cancel() {
+      token++;
+      clearTimeout(timer);
+      timer = null;
+    }
+
+    function dispose() {
+      disposed = true;
+      cancel();
+    }
+
+    async function copy(text) {
+      if (disposed || !text) return false;
+      const current = ++token;
+      const ok = await copyFn(text);
+      if (disposed || current !== token) return false;
+      clearTimeout(timer);
+      if (typeof onResult === 'function') onResult(ok);
+      timer = setTimeout(() => {
+        timer = null;
+        if (!disposed && current === token && typeof onReset === 'function') {
+          onReset();
+        }
+      }, delayMs);
+      return ok;
+    }
+
+    return { copy, cancel, dispose };
+  }
+
   return {
     MAX_TRANSLATION_CHARS,
     formatLangCode,
@@ -110,6 +148,7 @@
     canRetryTranslationError,
     applyElementDirection,
     legacyCopy,
-    copyTextWithFallback
+    copyTextWithFallback,
+    createCopyFeedback
   };
 });

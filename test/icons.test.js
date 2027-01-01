@@ -6,7 +6,7 @@ test('all icon definitions have valid viewBox and SVG nodes', () => {
   const required = [
     'volume', 'volumeOff', 'copy', 'check', 'swap', 'settings',
     'info', 'close', 'retry', 'send', 'globe', 'mic', 'mail',
-    'code', 'heart', 'chevronDown', 'chevronUp', 'pin', 'grip'
+    'code', 'heart', 'chevronDown', 'pin', 'grip'
   ];
   for (const name of required) {
     assert.ok(ICON_DEFS[name], `Missing icon: ${name}`);

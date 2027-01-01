@@ -1,19 +1,23 @@
 (function (root, factory) {
+  const i18nModule =
+    (root && root.BabooshI18n) ||
+    (typeof require === 'function' ? require('../utils/i18n.js') : null);
   const translationPolicy =
     (root && root.BabooshTranslation) ||
     (typeof require === 'function' ? require('../utils/translation.js') : null);
-  const api = factory(translationPolicy);
+  const api = factory(i18nModule, translationPolicy);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
   if (root) {
     root.BabooshTranslator = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, translationPolicy => {
-  const MAX_TRANSLATION_CHARS = translationPolicy ? translationPolicy.MAX_TRANSLATION_CHARS : 5000;
+})(typeof globalThis !== 'undefined' ? globalThis : this, (i18nModule, translationPolicy) => {
+  const MAX_TRANSLATION_CHARS = translationPolicy.MAX_TRANSLATION_CHARS;
   const MAX_TTS_CHUNKS = 30;
   const MAX_TTS_CHUNK_CHARS = 180;
-  const DEFAULT_RTL_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+  const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
+  const DEFAULT_TTS_CONCURRENCY = 4;
 
   const TRANSLATION_ENDPOINTS = [
     {
@@ -43,8 +47,20 @@
     errorTtsUnavailable: 'Pronunciation is temporarily unavailable.'
   };
 
-  function defaultIsRtlText(text) {
-    return DEFAULT_RTL_REGEX.test(text.substring(0, 50));
+  async function mapWithConcurrency(items, concurrency, mapper) {
+    const results = new Array(items.length);
+    const limit = Math.max(1, Math.min(concurrency, items.length));
+    let nextIndex = 0;
+
+    async function worker() {
+      while (nextIndex < items.length) {
+        const current = nextIndex++;
+        results[current] = await mapper(items[current], current);
+      }
+    }
+
+    await Promise.all(Array.from({ length: limit }, worker));
+    return results;
   }
 
   function splitTextForTts(text, maxLength = MAX_TTS_CHUNK_CHARS) {
@@ -101,7 +117,7 @@
     const translation = data[0]
       .map(segment => (Array.isArray(segment) && typeof segment[0] === 'string' ? segment[0] : ''))
       .join('');
-    const sourceLang = typeof data[2] === 'string' && data[2] ? data[2] : 'en';
+    const sourceLang = typeof data[2] === 'string' && data[2] ? data[2] : null;
     return {
       success: true,
       translation,
@@ -112,22 +128,45 @@
 
   function createTranslator(options = {}) {
     const fetchImpl = options.fetchImpl || ((...args) => globalThis.fetch(...args));
-    const isRtlText = options.isRtlText || defaultIsRtlText;
+    const isRtlText = options.isRtlText || i18nModule.isRtlText;
     const getMessage = options.getMessage || (key => DEFAULT_MESSAGES[key] || '');
     const logger = options.logger || console;
+    const requestTimeoutMs =
+      typeof options.requestTimeoutMs === 'number' && options.requestTimeoutMs > 0
+        ? options.requestTimeoutMs
+        : DEFAULT_REQUEST_TIMEOUT_MS;
+    const ttsConcurrency =
+      typeof options.ttsConcurrency === 'number' && options.ttsConcurrency > 0
+        ? options.ttsConcurrency
+        : DEFAULT_TTS_CONCURRENCY;
 
     function resolveMessage(key) {
       return getMessage(key) || DEFAULT_MESSAGES[key] || key;
     }
 
     function resolveTargetLanguage(text, targetLang) {
-      if (translationPolicy && typeof translationPolicy.resolveTargetLanguage === 'function') {
-        return translationPolicy.resolveTargetLanguage(text, targetLang, isRtlText);
+      return translationPolicy.resolveTargetLanguage(text, targetLang, isRtlText);
+    }
+
+    async function fetchWithTimeout(url) {
+      const controller =
+        typeof AbortController === 'function' ? new AbortController() : null;
+      let timeoutId = null;
+      const timeoutPromise = new Promise((_resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          if (controller) controller.abort();
+          reject(new Error(`Request timed out after ${requestTimeoutMs}ms`));
+        }, requestTimeoutMs);
+      });
+
+      try {
+        const fetchPromise = controller
+          ? fetchImpl(url, { signal: controller.signal })
+          : fetchImpl(url);
+        return await Promise.race([fetchPromise, timeoutPromise]);
+      } finally {
+        clearTimeout(timeoutId);
       }
-      if (targetLang === 'fa' && isRtlText(text)) {
-        return 'en';
-      }
-      return targetLang || 'fa';
     }
 
     function resolveTtsLanguage(text, requestedLang, accentPref) {
@@ -142,11 +181,11 @@
     }
 
     async function fetchAndParseTranslation(endpoint, text, finalTargetLang) {
-      const response = await fetchImpl(endpoint.buildUrl(text, finalTargetLang));
-      const rawText = await response.text();
+      const response = await fetchWithTimeout(endpoint.buildUrl(text, finalTargetLang));
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} from ${endpoint.name} endpoint`);
       }
+      const rawText = await response.text();
       return parseTranslationPayload(rawText, finalTargetLang, endpoint.name);
     }
 
@@ -186,7 +225,7 @@
       let lastError;
       for (const buildUrl of TTS_ENDPOINTS) {
         try {
-          const response = await fetchImpl(buildUrl(chunkText, lang));
+          const response = await fetchWithTimeout(buildUrl(chunkText, lang));
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
@@ -209,7 +248,9 @@
 
       const langToUse = resolveTtsLanguage(text, requestedLang, accentPref);
       try {
-        const audioDataUrls = await Promise.all(chunks.map(chunk => fetchAudioChunk(chunk, langToUse)));
+        const audioDataUrls = await mapWithConcurrency(chunks, ttsConcurrency, chunk =>
+          fetchAudioChunk(chunk, langToUse)
+        );
         return { success: true, audioDataUrls, lang: langToUse };
       } catch (error) {
         if (logger && logger.error) {
@@ -229,12 +270,8 @@
   return {
     MAX_TRANSLATION_CHARS,
     MAX_TTS_CHUNKS,
-    MAX_TTS_CHUNK_CHARS,
-    TRANSLATION_ENDPOINTS,
-    TTS_ENDPOINTS,
     splitTextForTts,
     arrayBufferToDataUrl,
-    parseTranslationPayload,
     createTranslator
   };
 });

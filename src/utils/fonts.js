@@ -90,6 +90,10 @@
       })
     );
 
+    if (loaded === 0) {
+      loadedDocuments.delete(doc);
+    }
+
     return { skipped: false, loaded };
   }
 

@@ -88,7 +88,7 @@ function buildManifest(target, options = {}) {
   return manifest;
 }
 
-const EXCLUDED_ASSET_FILES = new Set(['preview.png', 'icon512.png']);
+const EXCLUDED_ASSET_FILES = new Set(['icon512.png']);
 
 function shouldCopyFile(sourcePath, root) {
   const rel = path.relative(root, sourcePath).split(path.sep).join('/');

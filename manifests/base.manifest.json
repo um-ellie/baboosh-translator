@@ -57,9 +57,9 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "src/assets/*.png",
+        "src/assets/icon48.png",
+        "src/assets/icon128.png",
         "src/assets/fonts/*.woff2",
-        "src/styles/*.css",
         "src/content/style.css"
       ],
       "matches": [

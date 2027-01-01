@@ -32,11 +32,17 @@ globalThis.BabooshMessaging.attachMessageDispatcher(chrome.runtime, {
 // already exists, Firefox silently ignores the duplicate.
 chrome.runtime.onInstalled.addListener(() => {
   try {
-    chrome.contextMenus.create({
-      id: 'about_baboosh',
-      title: i18n.getMessage('aboutTitle', 'About Baboosh Translate'),
-      contexts: ['action']
-    });
+    chrome.contextMenus.create(
+      {
+        id: 'about_baboosh',
+        title: i18n.getMessage('aboutTitle', 'About Baboosh Translate'),
+        contexts: ['action']
+      },
+      () => {
+        // Consume lastError in Chrome MV3 when the item already exists after reload.
+        void chrome.runtime.lastError;
+      }
+    );
   } catch (e) {
     // Item already exists (e.g. after a dev reload); safe to ignore.
   }

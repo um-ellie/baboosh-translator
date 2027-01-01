@@ -18,7 +18,6 @@
   --bt-popup-width: 360px;
 
   /* Light theme — warm Variant C reference */
-  --bt-bg-page: #f7efe3;
   --bt-bg-page-accent:
     radial-gradient(ellipse 900px 500px at 15% 0%, rgba(248, 198, 156, 0.36), transparent 65%),
     radial-gradient(ellipse 800px 500px at 90% 10%, rgba(60, 199, 216, 0.16), transparent 60%),
@@ -43,7 +42,6 @@
   --bt-muted: #7a5861;
 
   --bt-blue: #0f6f85;
-  --bt-blue-hover: #0b5a6c;
   --bt-blue-ink: #ffffff;
   --bt-blue-soft: rgba(60, 199, 216, 0.16);
 
@@ -63,7 +61,6 @@
 
   --bt-shadow-sm: 0 1px 2px rgba(62, 11, 23, 0.06), 0 2px 6px rgba(62, 11, 23, 0.04);
   --bt-shadow-md: 0 8px 24px -6px rgba(62, 11, 23, 0.12), 0 2px 6px rgba(62, 11, 23, 0.05);
-  --bt-shadow-lg: 0 20px 50px -14px rgba(62, 11, 23, 0.18), 0 4px 12px rgba(62, 11, 23, 0.06);
 
   --bt-scroll-thumb: rgba(62, 11, 23, 0.22);
   --bt-scroll-thumb-hover: rgba(62, 11, 23, 0.38);
@@ -72,7 +69,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bt-bg-page: #31363b;
     --bt-bg-page-accent: #31363b;
     --bt-surface: #31363b;
     --bt-surface-raised: #3b4045;
@@ -94,7 +90,6 @@
     --bt-muted: #bdc3c7;
 
     --bt-blue: #6cc9e8;
-    --bt-blue-hover: #89d5ee;
     --bt-blue-ink: #1b2226;
     --bt-blue-soft: rgba(108, 201, 232, 0.16);
 
@@ -114,7 +109,6 @@
 
     --bt-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.32);
     --bt-shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.03);
-    --bt-shadow-lg: 0 20px 50px -12px rgba(0, 0, 0, 0.52), 0 0 0 1px #4d5257;
 
     --bt-scroll-thumb: #5b6168;
     --bt-scroll-thumb-hover: #717880;

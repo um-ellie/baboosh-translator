@@ -66,18 +66,34 @@ document.addEventListener('DOMContentLoaded', () => {
   function savePartial(partial) {
     currentSettings = { ...currentSettings, ...partial };
     syncSelectionUI();
-    store.save(partial).then(saved => {
-      currentSettings = saved;
-      syncSelectionUI();
-      flashSaved();
-    });
+    store
+      .save(partial)
+      .then(saved => {
+        currentSettings = saved;
+        syncSelectionUI();
+        flashSaved();
+      })
+      .catch(() => {});
   }
 
   renderLanguageChips();
   syncSelectionUI();
-  store.load().then(items => {
+  store
+    .load()
+    .then(items => {
+      currentSettings = items;
+      syncSelectionUI();
+    })
+    .catch(() => {});
+
+  const unsubscribe = store.subscribe(items => {
     currentSettings = items;
     syncSelectionUI();
+  });
+
+  window.addEventListener('unload', () => {
+    unsubscribe();
+    clearTimeout(statusTimer);
   });
 
   for (const btn of audioButtons) {

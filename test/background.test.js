@@ -169,3 +169,54 @@ test('getAudio enforces empty and chunk-count limits', async () => {
   assert.equal(tooMany.success, false);
   assert.equal(tooMany.errorCode, 'errorTooManyChunks');
 });
+
+test('translate times out stalled primary endpoint, falls back, and preserves null sourceLang', async () => {
+  const seenUrls = [];
+  const translator = createTranslator({
+    requestTimeoutMs: 25,
+    fetchImpl: (url, init) => {
+      seenUrls.push(url);
+      if (url.includes('translate.googleapis.com')) {
+        return new Promise((_resolve, reject) => {
+          if (init && init.signal) {
+            init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+          }
+        });
+      }
+      return Promise.resolve(jsonResponse([[['Bonjour', null]], null, '']));
+    },
+    logger: silentLogger
+  });
+
+  const result = await translator.translate('Hello', 'fr');
+  assert.equal(seenUrls.length, 2);
+  assert.deepEqual(result, {
+    success: true,
+    translation: 'Bonjour',
+    sourceLang: null,
+    targetLang: 'fr'
+  });
+});
+
+test('getAudio bounds concurrent TTS requests', async () => {
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const text = Array.from({ length: 10 }, (_, i) => `chunk${i}_${'x'.repeat(150)}`).join(' ');
+
+  const translator = createTranslator({
+    ttsConcurrency: 3,
+    fetchImpl: async () => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      inFlight--;
+      return audioResponse([1, 2, 3]);
+    },
+    logger: silentLogger
+  });
+
+  const result = await translator.getAudio(text, 'en', 'en-us');
+  assert.equal(result.success, true);
+  assert.equal(result.audioDataUrls.length, 10);
+  assert.ok(maxInFlight <= 3, `Expected max concurrency <= 3, got ${maxInFlight}`);
+});

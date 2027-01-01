@@ -8,7 +8,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   const RTL_LANGUAGE_PREFIXES = ['fa', 'ar', 'he', 'ur'];
-  const RTL_SCRIPT_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+  const RTL_SCRIPT_REGEX = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
   function isRtlLanguage(lang) {
     if (typeof lang !== 'string') return false;
@@ -97,13 +97,20 @@
       }
     }
 
-    if (doc.body && i18nAdapter && typeof i18nAdapter.getUILanguage === 'function') {
-      doc.body.dir = getDirection(i18nAdapter.getUILanguage());
+    if (i18nAdapter && typeof i18nAdapter.getUILanguage === 'function') {
+      const uiLang = i18nAdapter.getUILanguage();
+      const direction = getDirection(uiLang);
+      if (doc.documentElement) {
+        doc.documentElement.dir = direction;
+        if (uiLang) doc.documentElement.lang = uiLang;
+      }
+      if (doc.body) {
+        doc.body.dir = direction;
+      }
     }
   }
 
   return {
-    RTL_LANGUAGE_PREFIXES,
     RTL_SCRIPT_REGEX,
     isRtlLanguage,
     isRtlText,

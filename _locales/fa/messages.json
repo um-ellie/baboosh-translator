@@ -35,9 +35,6 @@
   "accent": {
     "message": "لهجه تلفظ"
   },
-  "accentDesc": {
-    "message": "بین لهجه آمریکایی و بریتانیایی برای متون انگلیسی انتخاب کنید."
-  },
   "accentUS": {
     "message": "آمریکایی (US)"
   },
@@ -178,6 +175,9 @@
   },
   "copyTranslation": {
     "message": "کپی ترجمه"
+  },
+  "copyOriginal": {
+    "message": "کپی متن اصلی"
   },
   "copyFailed": {
     "message": "کپی نشد"

@@ -130,7 +130,7 @@
 
     if (width <= spaceRight || width <= spaceLeft) {
       const placeRight = spaceRight >= spaceLeft;
-      const sideMaxHeight = Math.max(minHeight, vh - marginY * 2);
+      const sideMaxHeight = Math.max(0, vh - marginY * 2);
       const effectiveHeight = Math.min(height, sideMaxHeight);
       const sideTop = Math.max(marginY, Math.min(selectionRect.top, Math.max(marginY, vh - effectiveHeight - marginY)));
       return {
@@ -180,8 +180,10 @@
     const gapY = options.gapY ?? 10;
     const minHeight = options.minHeight ?? 110;
 
+    const maxViewportHeight = Math.max(0, viewport.height - marginY * 2);
+
     if (hasCustomPosition) {
-      const maxAllowed = Math.max(120, viewport.height - marginY * 2);
+      const maxAllowed = maxViewportHeight;
       const constrained = scrollHeight > maxAllowed + 1;
       const effectiveHeight = Math.min(naturalHeight, maxAllowed);
       const clamped = clampDraggedPosition(
@@ -200,11 +202,10 @@
       };
     }
 
-    const maxViewportHeight = Math.max(0, viewport.height - marginY * 2);
     const capHeight = sourceExpanded
       ? maxViewportHeight
       : cardMode === 'long'
-        ? Math.max(220, Math.min(viewport.height * 0.62, 460))
+        ? Math.min(maxViewportHeight, Math.max(220, Math.min(viewport.height * 0.62, 460)))
         : naturalHeight;
     const desiredHeight = Math.min(naturalHeight, capHeight);
     const selectionRect = docRectToViewportRect(anchorDocRect, viewport);
@@ -238,7 +239,6 @@
   }
 
   return {
-    PLACEMENT_PRESETS,
     snapshotDocRect,
     docRectToViewportRect,
     positionOverlay,

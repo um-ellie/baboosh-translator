@@ -93,15 +93,16 @@ test('cardController persists language switches, auto-unpins short cards, and ch
   await controller.start();
   assert.equal(controller.getState().status, 'error');
   assert.equal(controller.getState().canRetry, false);
-  assert.deepEqual(audioCalls[0], ['play', 'Hello', null, 'source']);
+  assert.equal(audioCalls.filter(call => call[0] === 'play').length, 0);
 
   // Pinning is cleared when a short translation result arrives
   controller.setPinned(true);
-  response = { success: true, translation: 'Ciao', sourceLang: 'en', targetLang: 'it' };
+  response = { success: true, translation: 'Ciao', sourceLang: 'fr', targetLang: 'it' };
   await controller.selectTargetLanguage('it');
 
   assert.deepEqual(saved, [{ targetLang: 'it' }]);
   assert.equal(controller.getState().configuredTargetLang, 'it');
+  assert.equal(controller.getState().overrideTargetLang, null);
   assert.equal(controller.getState().finalTargetLang, 'it');
   assert.equal(controller.getState().cardMode, 'word');
   assert.equal(controller.getState().isPinned, false);
@@ -113,6 +114,79 @@ test('cardController persists language switches, auto-unpins short cards, and ch
   late.resolve({ success: true, translation: 'Should ignore', sourceLang: 'en', targetLang: 'de' });
   await Promise.resolve();
   assert.equal(controller.getState().targetText, 'Ciao');
+});
+
+test('cardController plays auto-audio after translation using detectedSourceLang', async () => {
+  const audioCalls = [];
+  const controller = createCardController({
+    initialText: 'Bonjour',
+    settingsStore: { load: async () => ({ targetLang: 'fa', audioPref: 'auto' }) },
+    messenger: {
+      translateText: async () => ({
+        success: true,
+        translation: 'سلام',
+        sourceLang: 'fr',
+        targetLang: 'fa'
+      })
+    },
+    audioPlayer: {
+      play: (...args) => audioCalls.push(['play', ...args]),
+      stop: () => audioCalls.push(['stop'])
+    },
+    geometry
+  });
+
+  await controller.start();
+  assert.deepEqual(audioCalls.filter(call => call[0] === 'play'), [
+    ['play', 'Bonjour', 'fr', 'source']
+  ]);
+});
+
+test('cardController handles rejected translateText, submitText limits, swap, and external language change', async () => {
+  let called = 0;
+  let shouldReject = true;
+  const controller = createCardController({
+    initialText: '',
+    settingsStore: { load: async () => ({ targetLang: 'fa', audioPref: 'manual' }) },
+    messenger: {
+      translateText: async (text, target) => {
+        called++;
+        if (shouldReject) throw new Error('network boom');
+        return { success: true, translation: `[${target}] ${text}`, sourceLang: 'en', targetLang: target };
+      }
+    },
+    geometry
+  });
+
+  // Rejected adapter transitions to retryable error
+  await controller.submitText('Hello');
+  assert.equal(controller.getState().status, 'error');
+  assert.equal(controller.getState().canRetry, true);
+
+  // Over-length text rejects without hitting messenger
+  const prevCalls = called;
+  await controller.submitText('a'.repeat(5001));
+  assert.equal(called, prevCalls);
+  assert.equal(controller.getState().errorCode, 'errorTextTooLong');
+  assert.equal(controller.getState().canRetry, false);
+
+  // Successful submit + swap
+  shouldReject = false;
+  await controller.submitText('Hello', 'fa');
+  assert.equal(controller.getState().status, 'success');
+  assert.equal(controller.getState().targetText, '[fa] Hello');
+
+  controller.swap();
+  assert.equal(controller.getState().sourceText, '[fa] Hello');
+  assert.equal(controller.getState().targetText, 'Hello');
+  assert.equal(controller.getState().detectedSourceLang, 'fa');
+  assert.equal(controller.getState().finalTargetLang, 'en');
+
+  // External target language triggers re-translation
+  controller.applyExternalTargetLang('fr');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(controller.getState().configuredTargetLang, 'fr');
+  assert.equal(controller.getState().finalTargetLang, 'fr');
 });
 
 test('cardController marks transient errors retryable', async () => {

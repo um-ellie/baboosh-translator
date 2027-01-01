@@ -122,34 +122,100 @@
     };
   }
 
-  function createSettingsStore(storageAdapter) {
+  function createSettingsStore(storageAdapter, options = {}) {
     const adapter = storageAdapter || createChromeStorageAdapter();
+    const storageEvents =
+      options.onChanged !== undefined
+        ? options.onChanged
+        : typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged
+          ? chrome.storage.onChanged
+          : null;
+
+    let revision = 0;
+    let cached = null;
+    const listeners = new Set();
+    let attached = false;
+
+    function notify(changedPatch) {
+      const snapshot = { ...(cached || DEFAULT_SETTINGS) };
+      for (const listener of listeners) {
+        listener(snapshot, changedPatch);
+      }
+    }
+
+    const handleStorageChange = (changes, areaName) => {
+      if (areaName !== 'sync' || !changes || typeof changes !== 'object') return;
+      const rawPatch = {};
+      for (const [key, change] of Object.entries(changes)) {
+        if (change && 'newValue' in change) {
+          rawPatch[key] = change.newValue;
+        }
+      }
+      const sanitized = sanitizeSettingsPatch(rawPatch);
+      if (Object.keys(sanitized).length === 0) return;
+      revision++;
+      cached = normalizeSettings({ ...(cached || DEFAULT_SETTINGS), ...sanitized });
+      notify(sanitized);
+    };
+
+    function ensureSubscribed() {
+      if (attached || !storageEvents || typeof storageEvents.addListener !== 'function') return;
+      storageEvents.addListener(handleStorageChange);
+      attached = true;
+    }
+
+    function detachIfIdle() {
+      if (
+        !attached ||
+        listeners.size > 0 ||
+        !storageEvents ||
+        typeof storageEvents.removeListener !== 'function'
+      ) {
+        return;
+      }
+      storageEvents.removeListener(handleStorageChange);
+      attached = false;
+    }
 
     async function load() {
+      const reqRev = revision;
       const items = await adapter.get({ ...DEFAULT_SETTINGS });
-      return normalizeSettings(items);
+      const normalized = normalizeSettings(items);
+      if (reqRev === revision) {
+        cached = normalized;
+      }
+      return { ...(cached || normalized) };
     }
 
     async function save(partial) {
       const sanitized = sanitizeSettingsPatch(partial);
       if (Object.keys(sanitized).length > 0) {
+        revision++;
+        cached = normalizeSettings({ ...(cached || DEFAULT_SETTINGS), ...sanitized });
         await adapter.set(sanitized);
       }
-      return load();
+      return { ...(cached || (await load())) };
     }
 
-    return { load, save };
+    function subscribe(listener) {
+      if (typeof listener !== 'function') return () => {};
+      listeners.add(listener);
+      ensureSubscribed();
+      return () => {
+        listeners.delete(listener);
+        detachIfIdle();
+      };
+    }
+
+    return { load, save, subscribe };
   }
 
   return {
     DEFAULT_SETTINGS,
-    VALID_AUDIO_PREFS,
     SUPPORTED_ACCENTS,
     SUPPORTED_LANGUAGES,
-    LANGUAGE_DISPLAY_NAMES,
     getLanguageDisplayName,
     normalizeSettings,
-    createChromeStorageAdapter,
     createSettingsStore
   };
 });

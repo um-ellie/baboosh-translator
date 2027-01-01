@@ -227,3 +227,16 @@ test('createAudioButtonRegistry updates active state, ARIA labels, icon slot, an
   assert.equal(attrs['aria-label'], 'Listen');
   assert.equal(replaced.at(-1), 'idle-icon');
 });
+
+test('unlock swallows AudioContext construction errors', () => {
+  class ThrowingAudioContext {
+    constructor() {
+      throw new Error('Blocked by policy');
+    }
+  }
+  const player = createAudioPlayer({
+    getAudioContextClass: () => ThrowingAudioContext,
+    logger: silentLogger
+  });
+  assert.doesNotThrow(() => player.unlock());
+});

@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { isRtlLanguage, isRtlText, getDirection } = require('../src/utils/i18n.js');
+const { isRtlLanguage, isRtlText, getDirection, applyToDocument } = require('../src/utils/i18n.js');
 const { SUPPORTED_ACCENTS, SUPPORTED_LANGUAGES } = require('../src/utils/settings.js');
 
 const root = path.resolve(__dirname, '..');
@@ -16,8 +16,29 @@ test('direction helpers classify RTL languages and scripts consistently', () => 
   assert.equal(getDirection('en'), 'ltr');
 
   assert.equal(isRtlText('سلام دنیا'), true);
+  assert.equal(isRtlText('שלום עולם'), true);
   assert.equal(isRtlText('Hello world'), false);
   assert.equal(isRtlText(''), false);
+});
+
+test('applyToDocument updates documentElement lang/dir and body dir', () => {
+  const doc = {
+    documentElement: { dir: 'ltr', lang: 'en' },
+    body: { dir: 'ltr' },
+    querySelectorAll() {
+      return [];
+    }
+  };
+  applyToDocument(doc, {
+    i18nAdapter: {
+      getMessage: key => key,
+      getUILanguage: () => 'fa'
+    },
+    version: '3.1.0'
+  });
+  assert.equal(doc.documentElement.dir, 'rtl');
+  assert.equal(doc.documentElement.lang, 'fa');
+  assert.equal(doc.body.dir, 'rtl');
 });
 
 test('en and fa locale files have identical keys and non-empty messages', () => {

@@ -35,9 +35,6 @@
   "accent": {
     "message": "Pronunciation Accent"
   },
-  "accentDesc": {
-    "message": "Choose between American and British accent for English text."
-  },
   "accentUS": {
     "message": "American (US)"
   },
@@ -178,6 +175,9 @@
   },
   "copyTranslation": {
     "message": "Copy translation"
+  },
+  "copyOriginal": {
+    "message": "Copy original text"
   },
   "copyFailed": {
     "message": "Copy failed"

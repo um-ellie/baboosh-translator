@@ -8,7 +8,8 @@ const {
   isAutoReversed,
   canRetryTranslationError,
   applyElementDirection,
-  copyTextWithFallback
+  copyTextWithFallback,
+  createCopyFeedback
 } = require('../src/utils/translation.js');
 
 test('MAX_TRANSLATION_CHARS is 5000 and formatLangCode normalizes codes', () => {
@@ -102,4 +103,32 @@ test('copyTextWithFallback prefers Clipboard API and falls back to legacyCopy', 
   assert.equal(ok2, true);
   assert.equal(removed, true);
   assert.equal(await copyTextWithFallback('', { clipboard: null, document: null }), false);
+});
+
+test('createCopyFeedback fires result/reset and cancels cleanly on dispose', async () => {
+  const events = [];
+  const feedback = createCopyFeedback({
+    delayMs: 15,
+    copyFn: async () => true,
+    onResult: ok => events.push(['result', ok]),
+    onReset: () => events.push(['reset'])
+  });
+
+  await feedback.copy('hello');
+  assert.deepEqual(events, [['result', true]]);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.deepEqual(events, [['result', true], ['reset']]);
+
+  let resolveSlow;
+  const slowFeedback = createCopyFeedback({
+    delayMs: 10,
+    copyFn: () => new Promise(resolve => { resolveSlow = resolve; }),
+    onResult: ok => events.push(['slow', ok]),
+    onReset: () => events.push(['slow-reset'])
+  });
+  const pending = slowFeedback.copy('late');
+  slowFeedback.dispose();
+  resolveSlow(true);
+  await pending;
+  assert.deepEqual(events, [['result', true], ['reset']]);
 });

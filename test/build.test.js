@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { buildManifest, buildTarget } = require('../scripts/build.js');
+const { BACKGROUND_SCRIPTS, buildManifest, buildTarget } = require('../scripts/build.js');
 
 const root = path.resolve(__dirname, '..');
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -65,15 +65,26 @@ test('buildTarget emits complete extension directory into temp dir and excludes 
       assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/vazirmatn-arabic-vf.woff2')));
       assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/vazirmatn-latin-vf.woff2')));
       assert.ok(fs.existsSync(path.join(result.output, 'src/assets/fonts/inter-latin-vf.woff2')));
-      assert.ok(!fs.existsSync(path.join(result.output, 'src/assets/preview.png')), 'preview.png should be excluded');
       assert.ok(!fs.existsSync(path.join(result.output, 'src/assets/icon512.png')), 'icon512.png should be excluded');
       const emitted = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
       assert.deepEqual(emitted, buildManifest(target, { root }));
       assert.ok(emitted.web_accessible_resources[0].resources.includes('src/assets/fonts/*.woff2'));
+      assert.ok(!emitted.web_accessible_resources[0].resources.includes('src/styles/*.css'));
     }
   } finally {
     fs.rmSync(tempDist, { recursive: true, force: true });
   }
+});
+
+test('background.js importScripts order matches BACKGROUND_SCRIPTS', () => {
+  const bgSource = fs.readFileSync(path.join(root, 'src/background/background.js'), 'utf8');
+  const blockMatch = bgSource.match(/importScripts\(([\s\S]*?)\);/);
+  assert.ok(blockMatch, 'Expected importScripts call in background.js');
+  const imported = Array.from(blockMatch[1].matchAll(/'([^']+)'/g)).map(m =>
+    path.posix.normalize(path.posix.join('src/background', m[1]))
+  );
+  const expected = BACKGROUND_SCRIPTS.filter(file => file !== 'src/background/background.js');
+  assert.deepEqual(imported, expected);
 });
 
 test('package has no runtime dependencies', () => {

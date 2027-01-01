@@ -16,12 +16,9 @@ let floatingIcon = null;
 let translateBox = null;
 let selectedTextGlobal = '';
 let selectionDebounceTimer = null;
-let activeCopyTimer = null;
-let activeAnnounceTimer = null;
 let selectionIconEnabled = true;
 let activeCleanup = null;
 let activeController = null;
-let lastAnnouncement = '';
 
 function cardIcon(name) {
   return icons.createIcon(name, document, 'bt-icon-svg', { strokeWidth: ICON_STROKE });
@@ -48,14 +45,11 @@ settingsStore
   })
   .catch(() => {});
 
-if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== 'sync') return;
-    if (changes.showSelectionIcon) {
-      applySelectionIconSetting(changes.showSelectionIcon.newValue);
-    }
-  });
-}
+settingsStore.subscribe((_items, patch) => {
+  if ('showSelectionIcon' in patch) {
+    applySelectionIconSetting(patch.showSelectionIcon);
+  }
+});
 
 const audioPlayer = globalThis.BabooshAudioPlayer.createAudioPlayer({
   fetchAudio: (text, lang) => messenger.getAudio(text, lang),
@@ -204,6 +198,7 @@ function showTranslationBox(rect) {
     listenTranslation: i18n.getMessage('listenTranslation', 'Listen to translation'),
     stopAudio: i18n.getMessage('stopAudio', 'Stop audio'),
     copyTranslation: i18n.getMessage('copyTranslation', 'Copy translation'),
+    copyOriginal: i18n.getMessage('copyOriginal', 'Copy original text'),
     copied: i18n.getMessage('copied', 'Copied!'),
     copyFailed: i18n.getMessage('copyFailed', 'Copy failed'),
     expandOriginal: i18n.getMessage('expandOriginal', 'Expand original text'),
@@ -220,7 +215,12 @@ function showTranslationBox(rect) {
   };
 
   let resizeRaf = 0;
+  let announceRaf = 0;
+  let langFocusRaf = 0;
+  let announceTimer = null;
+  let lastAnnouncement = '';
   let sourceOverflowObserver = null;
+  let settingsLoaded = false;
 
   const initialMode = geometry.classifyTextLength(selectedText, '');
 
@@ -239,16 +239,22 @@ function showTranslationBox(rect) {
   liveRegion.setAttribute('aria-live', 'polite');
 
   function announce(message) {
-    clearTimeout(activeAnnounceTimer);
+    clearTimeout(announceTimer);
+    if (announceRaf) {
+      cancelAnimationFrame(announceRaf);
+      announceRaf = 0;
+    }
     let next = message;
     if (next === lastAnnouncement) next += '\u00A0';
     lastAnnouncement = next;
     liveRegion.textContent = '';
-    requestAnimationFrame(() => {
-      if (liveRegion) liveRegion.textContent = next;
+    announceRaf = requestAnimationFrame(() => {
+      announceRaf = 0;
+      if (translateBox) liveRegion.textContent = next;
     });
-    activeAnnounceTimer = setTimeout(() => {
-      if (liveRegion) liveRegion.textContent = '';
+    announceTimer = setTimeout(() => {
+      announceTimer = null;
+      if (translateBox) liveRegion.textContent = '';
     }, 1800);
   }
 
@@ -313,6 +319,9 @@ function showTranslationBox(rect) {
   sourceBody.appendChild(sourcePlain);
   sourceBody.appendChild(sourceToggle);
 
+  const sourceActions = document.createElement('div');
+  sourceActions.className = 'baboosh-source-actions';
+
   const sourceAudioBtn = document.createElement('button');
   sourceAudioBtn.type = 'button';
   sourceAudioBtn.className = 'baboosh-icon-btn';
@@ -329,8 +338,19 @@ function showTranslationBox(rect) {
     stopLabel: labels.stopAudio
   });
 
+  const sourceCopyBtn = document.createElement('button');
+  sourceCopyBtn.type = 'button';
+  sourceCopyBtn.className = 'baboosh-icon-btn';
+  sourceCopyBtn.title = labels.copyOriginal;
+  sourceCopyBtn.setAttribute('aria-label', labels.copyOriginal);
+  const sourceCopyIconSlot = document.createElement('span');
+  sourceCopyIconSlot.appendChild(cardIcon('copy'));
+  sourceCopyBtn.appendChild(sourceCopyIconSlot);
+
+  sourceActions.appendChild(sourceAudioBtn);
+  sourceActions.appendChild(sourceCopyBtn);
   sourceRow.appendChild(sourceBody);
-  sourceRow.appendChild(sourceAudioBtn);
+  sourceRow.appendChild(sourceActions);
   translateBox.appendChild(sourceRow);
 
   // Row 2: Translation row (main largest text + speaker + copy)
@@ -487,6 +507,13 @@ function showTranslationBox(rect) {
   }
 
   function syncDirectionUI(state) {
+    if (!settingsLoaded && state.status === 'loading') {
+      dirSourceCode.textContent = '';
+      dirTargetName.textContent = '';
+      dirArrow.hidden = true;
+      return;
+    }
+    dirArrow.hidden = false;
     const fallbackSrcCode = i18n.isRtlText(state.sourceText) ? 'FA' : 'AUTO';
     const srcCode = state.detectedSourceLang
       ? translation.formatLangCode(state.detectedSourceLang)
@@ -661,10 +688,15 @@ function showTranslationBox(rect) {
         syncDirectionUI(state);
         repositionCard(state);
       } else if (reason === 'result') {
+        settingsLoaded = true;
         renderTranslationResult(state);
       } else if (reason === 'error') {
         renderError(state.errorMessage, state.canRetry);
-      } else if (reason === 'settings' || reason === 'external-language' || reason === 'language') {
+      } else if (reason === 'settings') {
+        settingsLoaded = true;
+        syncDirectionUI(state);
+        syncLangMenuUI(state);
+      } else if (reason === 'external-language' || reason === 'language') {
         syncDirectionUI(state);
         syncLangMenuUI(state);
       } else if (reason === 'source-expanded') {
@@ -673,13 +705,22 @@ function showTranslationBox(rect) {
       } else if (reason === 'lang-menu') {
         syncLangMenuUI(state);
         repositionCard(state);
+        if (langFocusRaf) {
+          cancelAnimationFrame(langFocusRaf);
+          langFocusRaf = 0;
+        }
         if (state.langMenuOpen) {
           const activeOpt =
             langOptionButtons.find(
               opt => opt.getAttribute('data-lang-code') === state.configuredTargetLang
             ) || langOptionButtons[0];
           if (activeOpt) {
-            requestAnimationFrame(() => activeOpt.focus({ preventScroll: true }));
+            langFocusRaf = requestAnimationFrame(() => {
+              langFocusRaf = 0;
+              if (translateBox && controller.getState().langMenuOpen) {
+                activeOpt.focus({ preventScroll: true });
+              }
+            });
           }
         }
       } else if (reason === 'pin') {
@@ -748,32 +789,52 @@ function showTranslationBox(rect) {
     }));
   });
 
-  copyBtn.addEventListener('click', async e => {
+  function createCardCopyFeedback(button, iconSlot, defaultLabel) {
+    return translation.createCopyFeedback({
+      delayMs: 1600,
+      onResult: ok => {
+        if (ok) {
+          button.classList.add('is-active');
+          iconSlot.replaceChildren(cardIcon('check'));
+          button.title = labels.copied;
+          button.setAttribute('aria-label', labels.copied);
+          announce(labels.copied);
+        } else {
+          button.title = labels.copyFailed;
+          button.setAttribute('aria-label', labels.copyFailed);
+          announce(labels.copyFailed);
+        }
+      },
+      onReset: () => {
+        button.classList.remove('is-active');
+        iconSlot.replaceChildren(cardIcon('copy'));
+        button.title = defaultLabel;
+        button.setAttribute('aria-label', defaultLabel);
+      }
+    });
+  }
+
+  const sourceCopyFeedback = createCardCopyFeedback(
+    sourceCopyBtn,
+    sourceCopyIconSlot,
+    labels.copyOriginal
+  );
+  const copyFeedback = createCardCopyFeedback(copyBtn, copyIconSlot, labels.copyTranslation);
+
+  sourceCopyBtn.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const text = controller.getState().sourceText;
+    if (!text) return;
+    sourceCopyFeedback.copy(text);
+  });
+
+  copyBtn.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
     const text = controller.getState().targetText;
     if (!text) return;
-    const ok = await translation.copyTextWithFallback(text);
-
-    clearTimeout(activeCopyTimer);
-    if (ok) {
-      copyBtn.classList.add('is-active');
-      copyIconSlot.replaceChildren(cardIcon('check'));
-      copyBtn.title = labels.copied;
-      copyBtn.setAttribute('aria-label', labels.copied);
-      announce(labels.copied);
-    } else {
-      copyBtn.title = labels.copyFailed;
-      copyBtn.setAttribute('aria-label', labels.copyFailed);
-      announce(labels.copyFailed);
-    }
-
-    activeCopyTimer = setTimeout(() => {
-      copyBtn.classList.remove('is-active');
-      copyIconSlot.replaceChildren(cardIcon('copy'));
-      copyBtn.title = labels.copyTranslation;
-      copyBtn.setAttribute('aria-label', labels.copyTranslation);
-    }, 1600);
+    copyFeedback.copy(text);
   });
 
   dirTrigger.addEventListener('click', e => {
@@ -811,6 +872,9 @@ function showTranslationBox(rect) {
   // Drag handle: pointer drag + arrow key movement
   let dragOffsetX = 0;
   let dragOffsetY = 0;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragMoved = false;
 
   dragHandle.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !translateBox) return;
@@ -819,12 +883,19 @@ function showTranslationBox(rect) {
     const boxRect = translateBox.getBoundingClientRect();
     dragOffsetX = e.clientX - boxRect.left;
     dragOffsetY = e.clientY - boxRect.top;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragMoved = false;
     dragHandle.setPointerCapture(e.pointerId);
     dragHandle.classList.add('is-dragging');
   });
 
   dragHandle.addEventListener('pointermove', e => {
     if (!dragHandle.hasPointerCapture(e.pointerId) || !translateBox) return;
+    if (!dragMoved && Math.abs(e.clientX - dragStartX) < 1 && Math.abs(e.clientY - dragStartY) < 1) {
+      return;
+    }
+    dragMoved = true;
     controller.markCustomPosition();
     applyClampedPosition(e.clientX - dragOffsetX, e.clientY - dragOffsetY);
   });
@@ -835,9 +906,15 @@ function showTranslationBox(rect) {
   dragHandle.addEventListener('lostpointercapture', endDrag);
   dragHandle.addEventListener('pointerup', () => {
     endDrag();
-    if (controller.getState().hasCustomPosition) announce(labels.cardMoved);
+    if (dragMoved) {
+      dragMoved = false;
+      announce(labels.cardMoved);
+    }
   });
-  dragHandle.addEventListener('pointercancel', endDrag);
+  dragHandle.addEventListener('pointercancel', () => {
+    dragMoved = false;
+    endDrag();
+  });
 
   dragHandle.addEventListener('keydown', e => {
     if (!translateBox) return;
@@ -874,6 +951,7 @@ function showTranslationBox(rect) {
     controller.handleOutsideClick();
   };
 
+  let pendingOverflowSync = false;
   const scheduleReposition = e => {
     if (
       e &&
@@ -884,28 +962,31 @@ function showTranslationBox(rect) {
     ) {
       return;
     }
+    if (e && e.type === 'resize') {
+      pendingOverflowSync = true;
+    }
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(() => {
       resizeRaf = 0;
       if (!translateBox) return;
       const latest = controller.getState();
-      syncSourceOverflow(latest);
+      if (pendingOverflowSync) {
+        pendingOverflowSync = false;
+        syncSourceOverflow(latest);
+      }
       repositionCard(latest);
     });
   };
 
-  const onStorageChanged = (changes, areaName) => {
-    if (areaName !== 'sync' || !changes.targetLang || !translateBox) return;
-    controller.applyExternalTargetLang(changes.targetLang.newValue);
-  };
+  const unsubscribeCardSettings = settingsStore.subscribe((_items, patch) => {
+    if (!translateBox || !patch.targetLang) return;
+    controller.applyExternalTargetLang(patch.targetLang);
+  });
 
   document.addEventListener('keydown', onDocKeydown, true);
   document.addEventListener('mousedown', onDocMousedown);
   window.addEventListener('resize', scheduleReposition);
   window.addEventListener('scroll', scheduleReposition, true);
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener(onStorageChanged);
-  }
 
   if (typeof ResizeObserver === 'function') {
     sourceOverflowObserver = new ResizeObserver(() => {
@@ -917,13 +998,14 @@ function showTranslationBox(rect) {
   }
 
   activeCleanup = () => {
+    clearTimeout(announceTimer);
+    sourceCopyFeedback.dispose();
+    copyFeedback.dispose();
+    unsubscribeCardSettings();
     document.removeEventListener('keydown', onDocKeydown, true);
     document.removeEventListener('mousedown', onDocMousedown);
     window.removeEventListener('resize', scheduleReposition);
     window.removeEventListener('scroll', scheduleReposition, true);
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
-      chrome.storage.onChanged.removeListener(onStorageChanged);
-    }
     if (sourceOverflowObserver) {
       sourceOverflowObserver.disconnect();
       sourceOverflowObserver = null;
@@ -932,6 +1014,14 @@ function showTranslationBox(rect) {
       cancelAnimationFrame(resizeRaf);
       resizeRaf = 0;
     }
+    if (announceRaf) {
+      cancelAnimationFrame(announceRaf);
+      announceRaf = 0;
+    }
+    if (langFocusRaf) {
+      cancelAnimationFrame(langFocusRaf);
+      langFocusRaf = 0;
+    }
   };
 
   // Load saved settings (targetLang + auto audio) then translate
@@ -939,8 +1029,6 @@ function showTranslationBox(rect) {
 }
 
 function removeAllPopups() {
-  clearTimeout(activeCopyTimer);
-  clearTimeout(activeAnnounceTimer);
   if (activeController) {
     activeController.destroy();
     activeController = null;

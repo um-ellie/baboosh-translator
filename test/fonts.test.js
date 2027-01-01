@@ -62,4 +62,14 @@ test('ensureContentFonts loads ArrayBuffer FontFaces once per document and handl
   });
   assert.equal(failed.skipped, false);
   assert.equal(failed.loaded, 0);
+
+  // Document whose initial font loads all failed can retry cleanly
+  const retry = await ensureContentFonts(failingDoc, {
+    getUrl: p => `chrome-extension://test/${p}`,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+    FontFaceCtor: FakeFontFace,
+    logger: { warn() {} }
+  });
+  assert.equal(retry.skipped, false);
+  assert.equal(retry.loaded, FONT_SPECS.length);
 });

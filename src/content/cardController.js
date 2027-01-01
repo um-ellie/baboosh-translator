@@ -1,56 +1,55 @@
 (function (root, factory) {
-  const api = factory();
+  const geometryModule =
+    (root && root.BabooshGeometry) ||
+    (typeof require === 'function' ? require('./geometry.js') : null);
+  const translationModule =
+    (root && root.BabooshTranslation) ||
+    (typeof require === 'function' ? require('../utils/translation.js') : null);
+  const api = factory(geometryModule, translationModule);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
   if (root) {
     root.BabooshCardController = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, () => {
-  function defaultClassifyTextLength(sourceText = '', translationText = '') {
-    const src = typeof sourceText === 'string' ? sourceText.trim() : '';
-    const tr = typeof translationText === 'string' ? translationText.trim() : '';
-    if (src.length > 160 || tr.length > 220) return 'long';
-    const srcWords = src ? src.split(/\s+/).length : 0;
-    if (src.length <= 28 && srcWords <= 2 && !src.includes('\n') && !tr.includes('\n') && tr.length <= 60) {
-      return 'word';
-    }
-    return 'sentence';
-  }
-
-  function defaultCanRetry(errorCode) {
-    return errorCode !== 'errorTextTooLong' && errorCode !== 'errorNoText';
-  }
-
+})(typeof globalThis !== 'undefined' ? globalThis : this, (geometryModule, translationModule) => {
   function createCardController(deps = {}) {
     const settingsStore = deps.settingsStore;
     const messenger = deps.messenger;
     const audioPlayer = deps.audioPlayer || { play() {}, stop() {} };
-    const geometry = deps.geometry || { classifyTextLength: defaultClassifyTextLength };
-    const canRetryError = deps.canRetryError || defaultCanRetry;
+    const geometry = deps.geometry || geometryModule;
+    const canRetryError =
+      deps.canRetryError ||
+      (translationModule && translationModule.canRetryTranslationError);
+    const maxChars =
+      deps.maxChars || (translationModule ? translationModule.MAX_TRANSLATION_CHARS : 5000);
     const defaultErrorMessage = deps.defaultErrorMessage || 'Translation error.';
+    const tooLongMessage = deps.tooLongMessage || 'Please select 5,000 characters or fewer.';
     const onStateChange = typeof deps.onStateChange === 'function' ? deps.onStateChange : () => {};
     const onClose = typeof deps.onClose === 'function' ? deps.onClose : () => {};
 
     let destroyed = false;
     let requestToken = 0;
 
+    const initialText = typeof deps.initialText === 'string' ? deps.initialText : '';
+
     const state = {
-      status: 'loading',
-      sourceText: typeof deps.initialText === 'string' ? deps.initialText : '',
+      status: initialText ? 'loading' : 'empty',
+      sourceText: initialText,
       targetText: '',
       detectedSourceLang: null,
       finalTargetLang: null,
-      configuredTargetLang: deps.initialTargetLang || 'fa',
+      overrideTargetLang: null,
+      configuredTargetLang: 'fa',
       errorMessage: '',
       errorCode: null,
       canRetry: false,
-      cardMode: geometry.classifyTextLength(deps.initialText || '', ''),
+      cardMode: geometry.classifyTextLength(initialText, ''),
       sourceExpanded: false,
       langMenuOpen: false,
       isPinned: false,
       hasCustomPosition: false,
-      audioPref: 'manual'
+      audioPref: 'auto'
     };
 
     function getState() {
@@ -70,20 +69,69 @@
       }
     }
 
+    function applySettings(items) {
+      if (destroyed || !items) return;
+      if (items.targetLang) {
+        state.configuredTargetLang = items.targetLang;
+      }
+      if (items.audioPref) {
+        state.audioPref = items.audioPref;
+      }
+      emit('settings');
+    }
+
+    function setError(errorCode, errorMessage) {
+      state.status = 'error';
+      state.errorCode = errorCode || null;
+      state.errorMessage = errorMessage || defaultErrorMessage;
+      state.canRetry = canRetryError(state.errorCode);
+      emit('error');
+    }
+
+    function reset() {
+      if (destroyed) return;
+      requestToken++;
+      audioPlayer.stop();
+      state.status = 'empty';
+      state.sourceText = '';
+      state.targetText = '';
+      state.detectedSourceLang = null;
+      state.finalTargetLang = null;
+      state.overrideTargetLang = null;
+      state.errorMessage = '';
+      state.errorCode = null;
+      state.canRetry = false;
+      state.sourceExpanded = false;
+      state.isPinned = false;
+      state.cardMode = geometry.classifyTextLength('', '');
+      emit('empty');
+    }
+
     function translate(targetLangOverride = null, options = {}) {
       if (destroyed) return Promise.resolve(null);
       const token = ++requestToken;
       if (options.stopAudio !== false) {
         audioPlayer.stop();
       }
+      state.overrideTargetLang = options.isOverride === false ? null : targetLangOverride;
       state.status = 'loading';
       state.errorMessage = '';
       state.errorCode = null;
       state.canRetry = false;
       emit('loading');
 
-      return Promise.resolve(messenger.translateText(state.sourceText, targetLangOverride)).then(
-        response => {
+      if (state.sourceText.length > maxChars) {
+        setError('errorTextTooLong', tooLongMessage);
+        return Promise.resolve({
+          success: false,
+          errorCode: 'errorTextTooLong',
+          error: tooLongMessage
+        });
+      }
+
+      return Promise.resolve()
+        .then(() => messenger.translateText(state.sourceText, targetLangOverride))
+        .then(response => {
           if (destroyed || token !== requestToken) return null;
           if (response && response.success) {
             state.status = 'success';
@@ -92,18 +140,39 @@
             state.finalTargetLang = response.targetLang;
             syncCardMode();
             emit('result');
+            if (options.playAutoAudio && state.audioPref === 'auto') {
+              audioPlayer.play(state.sourceText, state.detectedSourceLang, 'source');
+            }
           } else {
             const errorCode = response && response.errorCode ? response.errorCode : null;
-            state.status = 'error';
-            state.errorCode = errorCode;
-            state.errorMessage =
-              response && response.error ? response.error : defaultErrorMessage;
-            state.canRetry = canRetryError(errorCode);
-            emit('error');
+            setError(errorCode, response && response.error ? response.error : defaultErrorMessage);
           }
           return response;
-        }
-      );
+        })
+        .catch(() => {
+          if (destroyed || token !== requestToken) return null;
+          setError('errorTranslationFailed', defaultErrorMessage);
+          return {
+            success: false,
+            errorCode: 'errorTranslationFailed',
+            error: defaultErrorMessage
+          };
+        });
+    }
+
+    function submitText(rawText, overrideTargetLang = null) {
+      if (destroyed) return Promise.resolve(null);
+      const text = typeof rawText === 'string' ? rawText.trim() : '';
+      if (!text) {
+        reset();
+        return Promise.resolve(null);
+      }
+      state.sourceText = text;
+      state.targetText = '';
+      state.detectedSourceLang = null;
+      state.finalTargetLang = null;
+      state.cardMode = geometry.classifyTextLength(text, '');
+      return translate(overrideTargetLang, { playAutoAudio: true });
     }
 
     function start() {
@@ -111,44 +180,66 @@
       return Promise.resolve(settingsStore.load())
         .then(items => {
           if (destroyed) return null;
-          if (items && items.targetLang) {
-            state.configuredTargetLang = items.targetLang;
-          }
-          if (items && items.audioPref) {
-            state.audioPref = items.audioPref;
-          }
-          emit('settings');
-          if (state.audioPref === 'auto') {
-            audioPlayer.play(state.sourceText, null, 'source');
-          }
-          return translate(state.configuredTargetLang, { stopAudio: false });
+          applySettings(items);
+          return translate(state.configuredTargetLang, { playAutoAudio: true });
         })
         .catch(() => {
           if (destroyed) return null;
-          return translate(state.configuredTargetLang, { stopAudio: false });
+          return translate(state.configuredTargetLang, { playAutoAudio: true });
         });
     }
 
     function retry() {
-      return translate(state.configuredTargetLang);
+      if (destroyed || !state.sourceText) return Promise.resolve(null);
+      const target =
+        state.overrideTargetLang !== null ? state.overrideTargetLang : state.configuredTargetLang;
+      return translate(target, { playAutoAudio: false });
     }
 
-    function selectTargetLanguage(langCode) {
+    function swap() {
+      if (destroyed || !state.targetText || !state.detectedSourceLang) return;
+      audioPlayer.stop();
+      const prevSource = state.sourceText;
+      const prevSourceLang = state.detectedSourceLang;
+      const prevTarget = state.targetText;
+      const prevTargetLang = state.finalTargetLang;
+      state.status = 'success';
+      state.sourceText = prevTarget;
+      state.targetText = prevSource;
+      state.detectedSourceLang = prevTargetLang;
+      state.finalTargetLang = prevSourceLang;
+      state.overrideTargetLang = prevSourceLang;
+      state.errorMessage = '';
+      state.errorCode = null;
+      state.canRetry = false;
+      syncCardMode();
+      emit('result');
+    }
+
+    function selectTargetLanguage(langCode, options = {}) {
       if (destroyed || !langCode) return Promise.resolve(null);
       state.configuredTargetLang = langCode;
       state.finalTargetLang = null;
+      state.overrideTargetLang = null;
       state.langMenuOpen = false;
       emit('language');
       if (settingsStore && typeof settingsStore.save === 'function') {
         Promise.resolve(settingsStore.save({ targetLang: langCode })).catch(() => {});
       }
-      return translate(langCode);
+      if (options.skipTranslate || !state.sourceText) {
+        return Promise.resolve(null);
+      }
+      return translate(langCode, { playAutoAudio: false, isOverride: false });
     }
 
     function applyExternalTargetLang(langCode) {
       if (destroyed || !langCode || langCode === state.configuredTargetLang) return;
       state.configuredTargetLang = langCode;
+      state.overrideTargetLang = null;
       emit('external-language');
+      if (state.sourceText && state.status !== 'loading') {
+        translate(langCode, { playAutoAudio: false, isOverride: false });
+      }
     }
 
     function setSourceExpanded(expanded) {
@@ -210,8 +301,12 @@
 
     return {
       start,
+      submitText,
       translate,
       retry,
+      swap,
+      reset,
+      applySettings,
       selectTargetLanguage,
       applyExternalTargetLang,
       setSourceExpanded,

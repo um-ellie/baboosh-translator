@@ -138,6 +138,31 @@ test('computeCardLayout lets expanded source grow to viewport bounds without 460
   assert.equal(tiny.constrained, true);
   assert.equal(tiny.maxHeight, 76);
   assert.equal(tiny.top, 12);
+
+  // Collapsed and dragged cards on tiny viewports also stay inside viewport margins
+  const tinyCollapsed = computeCardLayout({
+    anchorDocRect: { left: 10, right: 120, top: 20, bottom: 40 },
+    overlayWidth: 160,
+    naturalHeight: 300,
+    viewport: { width: 600, height: 100, scrollX: 0, scrollY: 0 },
+    cardMode: 'long',
+    sourceExpanded: false
+  });
+  assert.equal(tinyCollapsed.constrained, true);
+  assert.equal(tinyCollapsed.maxHeight, 76);
+
+  const tinyCustom = computeCardLayout({
+    anchorDocRect: { left: 10, right: 120, top: 20, bottom: 40 },
+    overlayWidth: 160,
+    naturalHeight: 300,
+    scrollHeight: 300,
+    viewport: { width: 600, height: 100, scrollX: 0, scrollY: 0 },
+    hasCustomPosition: true,
+    currentLeft: 20,
+    currentTop: 20
+  });
+  assert.equal(tinyCustom.constrained, true);
+  assert.equal(tinyCustom.maxHeight, 76);
 });
 
 test('classifyTextLength separates word, sentence, and long text', () => {

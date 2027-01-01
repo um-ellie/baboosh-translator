@@ -130,11 +130,6 @@
       strokeWidth: '2.2',
       nodes: [['path', { d: 'm6 9 6 6 6-6' }]]
     },
-    chevronUp: {
-      viewBox: '0 0 24 24',
-      strokeWidth: '2.2',
-      nodes: [['path', { d: 'm18 15-6-6-6 6' }]]
-    },
     pin: {
       viewBox: '0 0 24 24',
       nodes: [

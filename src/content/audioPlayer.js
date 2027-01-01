@@ -76,13 +76,17 @@
 
     // Resume Web Audio while a user gesture is active.
     function unlock() {
-      const AudioContextClass = getAudioContextClass();
-      if (!AudioContextClass) return;
-      if (!audioContext) {
-        audioContext = new AudioContextClass();
-      }
-      if (audioContext.state === 'suspended' && typeof audioContext.resume === 'function') {
-        audioContext.resume().catch(() => {});
+      try {
+        const AudioContextClass = getAudioContextClass();
+        if (!AudioContextClass) return;
+        if (!audioContext) {
+          audioContext = new AudioContextClass();
+        }
+        if (audioContext.state === 'suspended' && typeof audioContext.resume === 'function') {
+          audioContext.resume().catch(() => {});
+        }
+      } catch {
+        // Ignore AudioContext limits/policy errors so the card still opens.
       }
     }
 

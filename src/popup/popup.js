@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const settings = globalThis.BabooshSettings;
   const translation = globalThis.BabooshTranslation;
   const icons = globalThis.BabooshIcons;
+  const geometry = globalThis.BabooshGeometry;
+  const cardControllerFactory = globalThis.BabooshCardController;
   const MAX_CHARS = translation.MAX_TRANSLATION_CHARS;
   const MAX_CHARS_LABEL = MAX_CHARS.toLocaleString('en-US');
   const store = settings.createSettingsStore();
@@ -18,6 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const sourceCharCount = document.getElementById('sourceCharCount');
   const sourceAudioBtn = document.getElementById('sourceAudioBtn');
   const sourceAudioIcon = document.getElementById('sourceAudioIcon');
+  const sourceCopyBtn = document.getElementById('sourceCopyBtn');
+  const sourceCopyIcon = document.getElementById('sourceCopyIcon');
 
   const targetMsg = document.getElementById('targetMsg');
   const replyAvatar = document.getElementById('replyAvatar');
@@ -66,13 +70,6 @@ document.addEventListener('DOMContentLoaded', () => {
   icons.hydrateIcons(document);
 
   let currentSettings = { ...settings.DEFAULT_SETTINGS };
-  let activeSourceText = '';
-  let activeTargetText = '';
-  let activeSourceLang = null;
-  let activeTargetLang = null;
-  let activeOverrideTarget = null;
-  let requestToken = 0;
-  let copyTimer = null;
 
   const audioButtons = globalThis.BabooshAudioPlayer.createAudioButtonRegistry({
     activeClass: 'is-active',
@@ -97,6 +94,46 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchAudio: (text, lang) => messenger.getAudio(text, lang),
     onStateChange: ({ playing, key }) => {
       audioButtons.setPlaying(key, playing);
+    }
+  });
+
+  const sourceCopyFeedback = translation.createCopyFeedback({
+    delayMs: 1400,
+    onResult: ok => {
+      if (ok) {
+        sourceCopyBtn.classList.add('is-active');
+        sourceCopyIcon.replaceChildren(icons.createIcon('check', document));
+        sourceCopyBtn.title = msg('copied', 'Copied!');
+        sourceCopyBtn.setAttribute('aria-label', msg('copied', 'Copied!'));
+      } else {
+        sourceCopyBtn.title = msg('copyFailed', 'Copy failed');
+        sourceCopyBtn.setAttribute('aria-label', msg('copyFailed', 'Copy failed'));
+      }
+    },
+    onReset: () => {
+      sourceCopyBtn.classList.remove('is-active');
+      sourceCopyIcon.replaceChildren(icons.createIcon('copy', document));
+      const label = msg('copyOriginal', 'Copy original text');
+      sourceCopyBtn.title = label;
+      sourceCopyBtn.setAttribute('aria-label', label);
+    }
+  });
+
+  const copyFeedback = translation.createCopyFeedback({
+    delayMs: 1400,
+    onResult: ok => {
+      if (ok) {
+        copyBtn.classList.add('is-success');
+        copyIcon.replaceChildren(icons.createIcon('check', document));
+        copyLabel.textContent = msg('copied', 'Copied!');
+      } else {
+        copyLabel.textContent = msg('copyFailed', 'Copy failed');
+      }
+    },
+    onReset: () => {
+      copyBtn.classList.remove('is-success');
+      copyIcon.replaceChildren(icons.createIcon('copy', document));
+      copyLabel.textContent = msg('copy', 'Copy');
     }
   });
 
@@ -127,20 +164,31 @@ document.addEventListener('DOMContentLoaded', () => {
     audioModeLabel.textContent = isAuto ? msg('autoChip', 'Auto') : msg('manualChip', 'Manual');
   }
 
+  function syncSettingsUI(items) {
+    currentSettings = items;
+    updateAudioModeUI(items.audioPref);
+    updateAccentUI(items.accentPref);
+    langSelect.value = items.targetLang;
+    selectionIconToggle.checked = items.showSelectionIcon;
+  }
+
+  function updateSourceBubble(state) {
+    sourceBubbleText.textContent = state.sourceText;
+    applyDirection(sourceBubbleText, state.detectedSourceLang, state.sourceText);
+    sourceCharCount.textContent = `${state.sourceText.length.toLocaleString('en-US')} / ${MAX_CHARS_LABEL}`;
+    sourceCharCount.classList.toggle('is-warn', state.sourceText.length > MAX_CHARS);
+    sourceAudioBtn.disabled = state.errorCode === 'errorTextTooLong';
+  }
+
   function showEmpty() {
-    audioPlayer.stop();
-    activeSourceText = '';
-    activeTargetText = '';
-    activeSourceLang = null;
-    activeTargetLang = null;
-    activeOverrideTarget = null;
     emptyState.hidden = false;
     sourceMsg.hidden = true;
     targetMsg.hidden = true;
+    sourceAudioBtn.disabled = false;
     setStatus(msg('autoDetect', 'Auto-detect'), 'normal');
   }
 
-  function showLoading(text) {
+  function showLoading(state) {
     emptyState.hidden = true;
     sourceMsg.hidden = false;
     targetMsg.hidden = false;
@@ -148,11 +196,8 @@ document.addEventListener('DOMContentLoaded', () => {
     replyAvatar.classList.remove('is-error');
     replyAvatar.classList.add('bt-cat-bob');
 
-    sourceBubbleText.textContent = text;
-    applyDirection(sourceBubbleText, null, text);
-    sourceLangTag.textContent = i18n.isRtlText(text) ? 'FA' : 'AUTO';
-    sourceCharCount.textContent = `${text.length.toLocaleString('en-US')} / ${MAX_CHARS_LABEL}`;
-    sourceCharCount.classList.toggle('is-warn', text.length > MAX_CHARS);
+    updateSourceBubble(state);
+    sourceLangTag.textContent = i18n.isRtlText(state.sourceText) ? 'FA' : 'AUTO';
 
     loadingState.hidden = false;
     errorState.hidden = true;
@@ -162,25 +207,22 @@ document.addEventListener('DOMContentLoaded', () => {
     streamArea.scrollTop = streamArea.scrollHeight;
   }
 
-  function showError(message, errorCode = null) {
+  function showError(state) {
     replyAvatar.classList.remove('bt-cat-bob');
     replyAvatar.classList.add('is-error');
     targetMsg.classList.add('is-error');
+    updateSourceBubble(state);
     loadingState.hidden = true;
     targetTextEl.hidden = true;
     targetActions.hidden = true;
     errorState.hidden = false;
-    errorText.textContent = message;
-    retryBtn.hidden = !translation.canRetryTranslationError(errorCode);
+    errorText.textContent = state.errorMessage;
+    retryBtn.hidden = !state.canRetry;
     setStatus(msg('errorTranslationFailed', 'Translation error.'), 'error');
     streamArea.scrollTop = streamArea.scrollHeight;
   }
 
-  function showResult(response) {
-    activeTargetText = response.translation;
-    activeSourceLang = response.sourceLang;
-    activeTargetLang = response.targetLang;
-
+  function showResult(state) {
     replyAvatar.classList.remove('bt-cat-bob', 'is-error');
     targetMsg.classList.remove('is-error');
     loadingState.hidden = true;
@@ -188,21 +230,21 @@ document.addEventListener('DOMContentLoaded', () => {
     targetTextEl.hidden = false;
     targetActions.hidden = false;
 
-    sourceLangTag.textContent = translation.formatLangCode(activeSourceLang);
-    applyDirection(sourceBubbleText, activeSourceLang, activeSourceText);
+    updateSourceBubble(state);
+    sourceLangTag.textContent = translation.formatLangCode(state.detectedSourceLang);
 
-    targetLangTag.textContent = translation.formatLangCode(activeTargetLang);
-    targetTextEl.textContent = activeTargetText;
-    applyDirection(targetTextEl, activeTargetLang, activeTargetText);
+    targetLangTag.textContent = translation.formatLangCode(state.finalTargetLang);
+    targetTextEl.textContent = state.targetText;
+    applyDirection(targetTextEl, state.finalTargetLang, state.targetText);
 
     const isReversed = translation.isAutoReversed(
       currentSettings.targetLang,
-      activeSourceLang,
-      activeTargetLang,
-      activeOverrideTarget,
+      state.detectedSourceLang,
+      state.finalTargetLang,
+      state.overrideTargetLang,
       i18n.isRtlLanguage
     );
-    const pair = `${translation.formatLangCode(activeSourceLang)} → ${translation.formatLangCode(activeTargetLang)}`;
+    const pair = `${translation.formatLangCode(state.detectedSourceLang)} → ${translation.formatLangCode(state.finalTargetLang)}`;
     setStatus(
       isReversed ? `${pair} · ${msg('reverseTag', 'Auto-reversed')}` : pair,
       isReversed ? 'reverse' : 'normal'
@@ -210,70 +252,77 @@ document.addEventListener('DOMContentLoaded', () => {
     streamArea.scrollTop = streamArea.scrollHeight;
   }
 
-  async function runTranslation(rawText, overrideTargetLang = null) {
-    const text = typeof rawText === 'string' ? rawText.trim() : '';
-    if (!text) {
-      showEmpty();
-      return;
+  const controller = cardControllerFactory.createCardController({
+    initialText: '',
+    settingsStore: store,
+    messenger,
+    audioPlayer,
+    geometry,
+    canRetryError: translation.canRetryTranslationError,
+    maxChars: MAX_CHARS,
+    defaultErrorMessage: msg('errorTranslationFailed', 'Translation error.'),
+    tooLongMessage: msg('errorTextTooLong', 'Please select 5,000 characters or fewer.'),
+    onStateChange: (state, reason) => {
+      if (reason === 'empty') showEmpty();
+      else if (reason === 'loading') showLoading(state);
+      else if (reason === 'result') showResult(state);
+      else if (reason === 'error') showError(state);
     }
-
-    audioPlayer.stop();
-    activeSourceText = text;
-    activeOverrideTarget = overrideTargetLang;
-    const token = ++requestToken;
-
-    showLoading(text);
-
-    if (text.length > MAX_CHARS) {
-      showError(msg('errorTextTooLong', 'Please select 5,000 characters or fewer.'), 'errorTextTooLong');
-      return;
-    }
-
-    const response = await messenger.translateText(text, overrideTargetLang);
-    if (token !== requestToken) return;
-
-    if (response && response.success) {
-      showResult(response);
-      if (currentSettings.audioPref === 'auto') {
-        audioPlayer.play(activeSourceText, activeSourceLang, 'source');
-      }
-    } else {
-      showError(
-        response && response.error
-          ? response.error
-          : msg('errorTranslationFailed', 'Translation error.'),
-        response && response.errorCode ? response.errorCode : null
-      );
-    }
-  }
+  });
 
   function submitComposer() {
     const text = composerInput.value.trim();
     if (!text) {
-      showEmpty();
+      controller.reset();
       return;
     }
     audioPlayer.unlock();
-    runTranslation(text, null);
+    controller.submitText(text, null);
     composerInput.value = '';
     autoResizeInput();
   }
 
-  updateAudioModeUI(currentSettings.audioPref);
-  updateAccentUI(currentSettings.accentPref);
-  langSelect.value = currentSettings.targetLang;
-  selectionIconToggle.checked = currentSettings.showSelectionIcon;
+  function saveSetting(partial) {
+    syncSettingsUI({ ...currentSettings, ...partial });
+    controller.applySettings(currentSettings);
+    store
+      .save(partial)
+      .then(saved => {
+        syncSettingsUI(saved);
+        controller.applySettings(saved);
+      })
+      .catch(() => {});
+  }
 
-  store.load().then(items => {
-    currentSettings = items;
-    updateAudioModeUI(items.audioPref);
-    updateAccentUI(items.accentPref);
-    langSelect.value = items.targetLang;
-    selectionIconToggle.checked = items.showSelectionIcon;
+  syncSettingsUI(currentSettings);
+
+  store
+    .load()
+    .then(items => {
+      syncSettingsUI(items);
+      controller.applySettings(items);
+    })
+    .catch(() => {});
+
+  const unsubscribeSettings = store.subscribe((items, patch) => {
+    syncSettingsUI(items);
+    if (patch.targetLang) {
+      controller.applyExternalTargetLang(patch.targetLang);
+    } else {
+      controller.applySettings(items);
+    }
+  });
+
+  window.addEventListener('unload', () => {
+    unsubscribeSettings();
+    sourceCopyFeedback.dispose();
+    copyFeedback.dispose();
+    controller.destroy();
   });
 
   composerInput.addEventListener('input', autoResizeInput);
   composerInput.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       submitComposer();
@@ -286,95 +335,63 @@ document.addEventListener('DOMContentLoaded', () => {
   translateBtn.addEventListener('click', submitComposer);
 
   retryBtn.addEventListener('click', () => {
-    if (activeSourceText) {
-      audioPlayer.unlock();
-      runTranslation(activeSourceText, activeOverrideTarget);
-    }
+    audioPlayer.unlock();
+    controller.retry();
   });
 
   sourceAudioBtn.addEventListener('click', () => {
+    const state = controller.getState();
     audioButtons.toggleOrPlay('source', audioPlayer, () => ({
-      text: activeSourceText,
-      lang: activeSourceLang
+      text: state.sourceText,
+      lang: state.detectedSourceLang
     }));
   });
 
   targetAudioBtn.addEventListener('click', () => {
+    const state = controller.getState();
     audioButtons.toggleOrPlay('target', audioPlayer, () => ({
-      text: activeTargetText,
-      lang: activeTargetLang
+      text: state.targetText,
+      lang: state.finalTargetLang
     }));
   });
 
-  copyBtn.addEventListener('click', async () => {
-    if (!activeTargetText) return;
-    const ok = await translation.copyTextWithFallback(activeTargetText);
-    clearTimeout(copyTimer);
-    if (ok) {
-      copyBtn.classList.add('is-success');
-      copyIcon.replaceChildren(icons.createIcon('check', document));
-      copyLabel.textContent = msg('copied', 'Copied!');
-    } else {
-      copyLabel.textContent = msg('copyFailed', 'Copy failed');
-    }
-    copyTimer = setTimeout(() => {
-      copyBtn.classList.remove('is-success');
-      copyIcon.replaceChildren(icons.createIcon('copy', document));
-      copyLabel.textContent = msg('copy', 'Copy');
-    }, 1400);
+  sourceCopyBtn.addEventListener('click', () => {
+    const text = controller.getState().sourceText;
+    if (!text) return;
+    sourceCopyFeedback.copy(text);
+  });
+
+  copyBtn.addEventListener('click', () => {
+    const text = controller.getState().targetText;
+    if (!text) return;
+    copyFeedback.copy(text);
   });
 
   swapBtn.addEventListener('click', () => {
-    if (!activeTargetText || !activeSourceLang) return;
-    audioPlayer.stop();
-    const prevSource = activeSourceText;
-    const prevSourceLang = activeSourceLang;
-    const prevTarget = activeTargetText;
-    const prevTargetLang = activeTargetLang;
-    activeSourceText = prevTarget;
-    activeOverrideTarget = prevSourceLang;
-    sourceBubbleText.textContent = prevTarget;
-    sourceCharCount.textContent = `${prevTarget.length.toLocaleString('en-US')} / ${MAX_CHARS_LABEL}`;
-    sourceCharCount.classList.toggle('is-warn', prevTarget.length > MAX_CHARS);
-    showResult({
-      translation: prevSource,
-      sourceLang: prevTargetLang,
-      targetLang: prevSourceLang
-    });
+    controller.swap();
   });
 
   audioModeBtn.addEventListener('click', () => {
     const nextPref = currentSettings.audioPref === 'auto' ? 'manual' : 'auto';
-    currentSettings = { ...currentSettings, audioPref: nextPref };
-    updateAudioModeUI(nextPref);
-    store.save({ audioPref: nextPref });
+    saveSetting({ audioPref: nextPref });
   });
 
   btnUS.addEventListener('click', () => {
-    currentSettings = { ...currentSettings, accentPref: 'en-us' };
-    updateAccentUI('en-us');
-    store.save({ accentPref: 'en-us' });
+    saveSetting({ accentPref: 'en-us' });
   });
 
   btnUK.addEventListener('click', () => {
-    currentSettings = { ...currentSettings, accentPref: 'en-gb' };
-    updateAccentUI('en-gb');
-    store.save({ accentPref: 'en-gb' });
+    saveSetting({ accentPref: 'en-gb' });
   });
 
   langSelect.addEventListener('change', () => {
     const nextLang = langSelect.value;
-    currentSettings = { ...currentSettings, targetLang: nextLang };
-    store.save({ targetLang: nextLang });
-    if (activeSourceText) {
-      runTranslation(activeSourceText, null);
-    }
+    syncSettingsUI({ ...currentSettings, targetLang: nextLang });
+    controller.selectTargetLanguage(nextLang);
   });
 
   selectionIconToggle.addEventListener('change', () => {
-    const enabled = selectionIconToggle.checked;
-    currentSettings = { ...currentSettings, showSelectionIcon: enabled };
-    store.save({ showSelectionIcon: enabled });
+    saveSetting({ showSelectionIcon: selectionIconToggle.checked });
   });
 
   optionsLink.addEventListener('click', e => {

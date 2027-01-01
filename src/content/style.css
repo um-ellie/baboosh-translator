@@ -90,11 +90,12 @@ button {
   margin: 0;
   color: var(--bt-muted);
   cursor: pointer;
-  transition: color 0.14s ease;
+  transition: color 0.14s ease, opacity 0.14s ease;
 }
 
 button:hover:not(:disabled) {
   color: var(--bt-text);
+  opacity: 0.68;
 }
 
 button:focus {
@@ -520,6 +521,7 @@ button:disabled {
   line-height: 1.78;
 }
 
+.baboosh-source-actions,
 .baboosh-translation-actions {
   display: inline-flex;
   align-items: center;
@@ -528,6 +530,7 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.baboosh-source-row:not(.is-expanded) .baboosh-source-actions,
 #baboosh-main-box.kind-word .baboosh-translation-actions {
   align-self: center;
 }
